@@ -196,9 +196,19 @@ await essai('assistant : sans clé, consentement, proposition, refus, alerte, li
   await b(p, 'Effacer la discussion').click(); await b(p, 'Effacer').click(); assert.equal((await etat(p)).chat.length, 0); await p.context().close();
 });
 
+await essai('clé : refusée, nettoyée et vérifiée, gardée si le service ne répond pas', async () => {
+  const p = await page(wk, { etat: rempli(2), route: 'reglages' }), lue = () => p.evaluate(() => localStorage.getItem('entrainement.cle')), vues = []; let statut = 401;
+  await p.route('**/generativelanguage.googleapis.com/**', r => { vues.push(r.request().headers()['x-goog-api-key']); return r.fulfill({ status: statut, json: statut === 200 ? { name: 'x' } : { error: { message: 'API key not valid.' } } }); });
+  const mettre = async v => { await p.getByLabel('Clé Gemini').fill(v); await b(p, 'Enregistrer la clé').click(); };
+  await mettre('AQ.fausse'); await vu(p, 'Google refuse cette clé'); assert.equal(await lue(), null); assert.equal(await p.getByLabel('Clé Gemini').inputValue(), 'AQ.fausse');
+  statut = 200; await mettre(' AQ.bon\u200b ne\u00a0'); await vu(p, 'Clé vérifiée et enregistrée'); assert.equal(await lue(), 'AQ.bonne'); assert.equal(vues.at(-1), 'AQ.bonne');
+  statut = 401; await mettre('AQ.autre'); await vu(p, 'Google refuse cette clé'); assert.equal(await lue(), 'AQ.bonne'); // l'ancienne reste
+  statut = 503; await mettre('AQ.neuve'); await vu(p, 'pas vérifiée'); assert.equal(await lue(), 'AQ.neuve'); await p.context().close();
+});
 await essai('vraie réponse de Google avec une mauvaise clé, et vraie recherche Open Food Facts', async () => {
   const p = await page(wk, { etat: { ...rempli(2), vu: { chat: 1 } }, cle: 'mauvaise-cle', route: 'assistant', date: null });
   await p.getByLabel('Ta question').fill('Bonjour'); await b(p, 'Envoyer').click(); await p.getByText('La clé Gemini ne marche pas').waitFor({ timeout: 20e3 });
+  await p.goto(srv.url + '#/reglages'); await p.getByLabel('Clé Gemini').fill('mauvaise-cle'); await b(p, 'Enregistrer la clé').click(); await p.getByText('Google refuse cette clé').waitFor({ timeout: 20e3 });
   await p.goto(srv.url + '#/repas'); await p.getByLabel('Chercher un aliment').fill('skyr'); await b(p, 'Chercher un produit emballé').click(); await b(p, /kcal pour 100/, false).first().waitFor({ timeout: 20e3 }); await p.context().close();
 });
 

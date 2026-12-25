@@ -16,13 +16,27 @@ export const MESSAGES = {
 };
 export const expliquer = e => MESSAGES[e?.code] || MESSAGES.vide;
 
+const URL_MODELE = modele => `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modele || MODELE)}`;
+function erreur(statut, j) {
+  const m = j?.error?.message || '';
+  return new AIError(statut === 429 ? 'limite' : statut === 404 ? 'modele' : statut >= 500 ? 'occupe' : statut === 401 || statut === 403 || /api key/i.test(m) ? 'mauvaise' : 'refus');
+}
+// Un copier-coller peut glisser des espaces, des retours à la ligne ou des caractères invisibles dans la clé.
+export const nettoyerCle = t => t.replace(/[^\x21-\x7e]/g, '');
+// Demande seulement la fiche du modèle : rien n'est généré, aucune donnée n'est envoyée.
+export async function verifierCle(cle, modele) {
+  let r;
+  try { r = await fetch(URL_MODELE(modele), { headers: { 'x-goog-api-key': cle }, signal: AbortSignal.timeout(15e3) }); } catch { throw new AIError('reseau'); }
+  if (!r.ok) throw erreur(r.status, await r.json().catch(() => null));
+}
+
 // messages : [{ role: 'user' | 'model', text, image? }] ; image : base64 JPEG. Rend l'objet décrit par `schema`.
 export async function generate({ system, messages, schema, modele, cle = getKey(), signal = AbortSignal.timeout(60e3) }) {
   if (!cle) throw new AIError('cle');
   if (globalThis.navigator?.onLine === false) throw new AIError('reseau');
   let r;
   try {
-    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(modele || MODELE)}:generateContent`, {
+    r = await fetch(URL_MODELE(modele) + ':generateContent', {
       method: 'POST', signal, headers: { 'content-type': 'application/json', 'x-goog-api-key': cle },
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: system }] },
@@ -32,10 +46,7 @@ export async function generate({ system, messages, schema, modele, cle = getKey(
     });
   } catch { throw new AIError('reseau'); }
   const j = await r.json().catch(() => null);
-  if (!r.ok) {
-    const m = j?.error?.message || '';
-    throw new AIError(r.status === 429 ? 'limite' : r.status === 404 ? 'modele' : r.status >= 500 ? 'occupe' : r.status === 401 || r.status === 403 || /api key/i.test(m) ? 'mauvaise' : 'refus');
-  }
+  if (!r.ok) throw erreur(r.status, j);
   try { return JSON.parse(j.candidates[0].content.parts.filter(p => p.text && !p.thought).map(p => p.text).join('')); }
   catch { throw new AIError('vide'); }
 }

@@ -1,5 +1,5 @@
 // sw.js est fabriqué par « npm run sw » à partir de tools/sw.modele.js : ne pas le modifier à la main.
-const VERSION = 'entrainement-v-fad5c8dc59', LOURD = 'entrainement-lourd-9ad7e62758', META = 'entrainement-meta';
+const VERSION = 'entrainement-v-8815d96fba', LOURD = 'entrainement-lourd-9ad7e62758', META = 'entrainement-meta';
 const BASE = ["index.html","manifest.webmanifest","css/style.css","js/ai.js","js/app.js","js/assistant-view.js","js/camera.js","js/coach.js","js/conseils.js","js/corps.js","js/cycle.js","js/dates.js","js/drawings.js","js/engine.js","js/foods.js","js/meals-view.js","js/meals.js","js/pose-config.js","js/pose.js","js/program.js","js/progress-view.js","js/session-view.js","js/skills-view.js","js/skills.js","js/sources.js","js/store.js","js/timer.js","js/ui.js","js/wellness-view.js","fonts/figtree-latin-wght-normal.woff2","icons/icone-180.png","icons/icone-192.png","icons/icone-512.png"];
 const CAMERA = ["vendor/pose_landmarker_lite.task","vendor/vision_bundle.mjs","vendor/vision_wasm_internal.js","vendor/vision_wasm_internal.wasm"];
 const ici = f => new URL(f, self.registration.scope).href;

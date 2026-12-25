@@ -3,7 +3,7 @@ import { load, save, wipe, defaults, toBackup, fromBackup, getKey, setKey, clear
 import { nextPlanned, nextGoal, CM_PAS, CM_MAX } from './program.js';
 import { iso, joli, diffDays } from './dates.js';
 import { SRC, SEANCE } from './sources.js';
-import { MODELE } from './ai.js';
+import { MODELE, expliquer, nettoyerCle, verifierCle } from './ai.js';
 import { CORPS, lireCorps } from './corps.js';
 import { avant, seance, bilan, carteProposition, MODES } from './session-view.js';
 import { progres } from './progress-view.js';
@@ -133,7 +133,18 @@ function reglages() {
   const { state } = app, P = state.profile, maj = () => { app.commit(); app.render(); };
   const fichier = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: () => { const f = fichier.files[0]; fichier.value = ''; if (f) restaurer(f); } });
   const cle = h('input', { type: 'password', autocomplete: 'off', placeholder: getKey() ? 'Clé enregistrée' : 'Colle ta clé ici', 'aria-label': 'Clé Gemini' });
-  const garder = () => { const v = cle.value.trim(); if (!v) return toast('Colle d’abord ta clé.'); setKey(v); maj(); toast('Clé enregistrée sur ce téléphone.'); };
+  const etatCle = h('p', { class: 'petit', role: 'status' });
+  const garder = async e => {
+    const v = nettoyerCle(cle.value), bouton = e.currentTarget;
+    if (!v) return toast('Colle d’abord ta clé.');
+    bouton.disabled = true; etatCle.textContent = 'Vérification de la clé…';
+    const err = await verifierCle(v, P.modele).then(() => null, x => x);
+    bouton.disabled = false;
+    if (err?.code === 'mauvaise') { etatCle.textContent = 'Google refuse cette clé, elle n’est pas enregistrée. Copie-la avec le bouton de Google au lieu de la taper : un « l » et un « I » se ressemblent.'; return; }
+    setKey(v); // sans réseau ou service surchargé : on la garde, elle a peut-être raison
+    if (cle.isConnected) app.render();
+    toast(err ? `Clé enregistrée, mais pas vérifiée. ${expliquer(err)}` : 'Clé vérifiée et enregistrée sur ce téléphone.', 6000);
+  };
   const choix = (label, val, opts, f) => { const s = h('select', { onchange: () => f(s.value) }, opts.map(([v, l]) => h('option', { value: v }, l))); s.value = val; return h('label', { class: 'champ' }, label, s); };
   const statut = h('p', { class: 'petit' }, 'Vérification…');
   horsReseau().then(t => { statut.textContent = t; });
@@ -147,7 +158,7 @@ function reglages() {
     h('section', { class: 'carte' }, h('h2', null, 'Mes données'), h('p', { class: 'petit' }, `Dernière sauvegarde : ${state.sauvegarde ? joli(state.sauvegarde, { day: 'numeric', month: 'long' }) : 'jamais'}. Fais-en une par mois : l’iPhone peut effacer les données, et supprimer l’icône les efface aussi. Les vidéos et la clé ne sont pas dedans.`),
       h('div', { class: 'pile' }, btn('Sauvegarder', sauvegarder), btn('Restaurer', () => fichier.click(), 'doux'), fichier)),
     h('section', { class: 'carte' }, h('h2', null, 'Pages'), interrupteur('Bien-être', P.bienetre, v => { P.bienetre = v; maj(); }, 'La couper n’efface pas tes notes'), interrupteur('Repas en photo', P.repas, v => { P.repas = v; maj(); }, 'Une estimation de ce que tu manges')),
-    h('section', { class: 'carte' }, h('h2', null, 'Clé Gemini'), h('p', { class: 'petit' }, 'Pour l’assistant et les photos de repas. Elle reste sur ce téléphone, hors de la sauvegarde.'), cle,
+    h('section', { class: 'carte' }, h('h2', null, 'Clé Gemini'), h('p', { class: 'petit' }, 'Pour l’assistant et les photos de repas. Elle reste sur ce téléphone, hors de la sauvegarde.'), cle, etatCle,
       h('div', { class: 'pile' }, btn('Enregistrer la clé', garder, 'doux'), getKey() && btn('Effacer la clé', () => { setKey(''); maj(); toast('Clé effacée.'); }, 'lien')),
       plier('Modèle d’IA', h('label', { class: 'champ' }, 'Nom du modèle', h('input', { type: 'text', autocapitalize: 'off', value: P.modele, placeholder: MODELE, onchange: e => { P.modele = e.target.value.trim(); app.commit(); } })), h('p', { class: 'petit' }, 'Laisse vide pour garder celui prévu. Google limite l’offre gratuite en Europe : à revoir avant d’y utiliser l’appli.'))),
     !getKey() && aideCle(app),
