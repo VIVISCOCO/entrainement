@@ -11,7 +11,7 @@ const DIR = 'tests/captures/'; mkdirSync(DIR, { recursive: true });
 export const AUJ = '2026-06-10'; // un mercredi
 export function rempli(n, auj = AUJ) {
   const s = fresh();
-  Object.assign(s.profile, { prenom: 'Alix', accroche: 'anneaux', pret: true, repas: true }); s.creation = addDays(auj, -3);
+  Object.assign(s.profile, { prenom: 'Alix', accroche: 'anneaux', pret: true, repas: true, taille: 168, poids: 60, age: 25 }); s.creation = addDays(auj, -3);
   let d = addDays(auj, -7 * Math.ceil(n / 2));
   for (let i = 0; i < n; i++) {
     const type = i % 2 ? 'dimanche' : 'mercredi', date = addDays(d, 7 * Math.floor(i / 2) + (i % 2 ? 4 : 0));
@@ -26,7 +26,8 @@ if (process.argv[1]?.endsWith('captures.mjs')) {
   const srv = await servir(), b = await webkit.launch();
   const cur = (ex, phase) => { const s = rempli(4); const t = new Date(AUJ + 'T10:00:00').getTime(); s.current = createSession(s, { date: AUJ, type: 'mercredi', mode: 'normale', feel: 'forme' }, t); const c = s.current; c.i = c.steps.findIndex(x => x.ex === ex); if (phase !== 'pret') start(c, t - 9000); if (phase === 'repos') finishWork(c, t - 20000); return s; };
   const chat = rempli(4); chat.vu = { chat: 1 }; chat.chat = [{ role: 'user', text: 'Je suis fatiguée, quelle séance choisir ?' }, { role: 'model', text: 'Écoute ce que tu ressens. Une séance allégée garde le rythme avec moitié moins de tours, et elle compte comme faite.', prop: { type: 'seance', seance: 'allegee' } }];
-  const vues = [['depart', fresh(), ''], ['accueil', rempli(4), ''], ['avant', rempli(4), 'avant', p => p.getByRole('button', { name: 'Moyen' }).click()], ['progres0', rempli(0), 'progres'], ['progres1', rempli(1), 'progres'], ['progres20', rempli(20), 'progres'], ['bien', rempli(4), 'bien', p => p.getByRole('button', { name: 'fatigue' }).click()], ['repas', rempli(2), 'repas', async p => { await p.getByLabel('Chercher un aliment').fill('riz'); await p.getByRole('button', { name: /Riz blanc/ }).click(); }], ['assistant', chat, 'assistant'], ['assistant-sans', rempli(2), 'assistant'], ['reglages', rempli(2), 'reglages'], ['bilan', rempli(3), 'bilan'],
+  const jeu = rempli(4); jeu.competences = { genoux10: { date: '2026-06-01', camera: true }, pompes60: { date: '2026-06-05', camera: false }, mur20: { date: '2026-06-05', camera: true } };
+  const vues = [['defis', jeu, 'defis'], ['defi', jeu, 'defis', p => p.getByRole('button', { name: /30 s en suspension/ }).click()], ['depart', fresh(), ''], ['accueil', rempli(4), ''], ['avant', rempli(4), 'avant', p => p.getByRole('button', { name: 'Moyen' }).click()], ['progres0', rempli(0), 'progres'], ['progres1', rempli(1), 'progres'], ['progres20', rempli(20), 'progres'], ['bien', rempli(4), 'bien', p => p.getByRole('button', { name: 'fatigue' }).click()], ['repas', rempli(2), 'repas', async p => { await p.getByLabel('Chercher un aliment').fill('riz'); await p.getByRole('button', { name: /Riz blanc/ }).click(); }], ['assistant', chat, 'assistant'], ['assistant-sans', rempli(2), 'assistant'], ['reglages', rempli(2), 'reglages'], ['bilan', rempli(3), 'bilan'],
     ['pret', cur('descente', 'pret'), 'seance'], ['travail', cur('handstand', 'travail'), 'seance'], ['repos', cur('pompes', 'repos'), 'seance']];
   const filtre = process.argv[2];
   for (const theme of ['light', 'dark']) {

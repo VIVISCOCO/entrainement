@@ -4,8 +4,11 @@ import { nextPlanned, nextGoal, CM_PAS, CM_MAX } from './program.js';
 import { iso, joli, diffDays } from './dates.js';
 import { SRC, SEANCE } from './sources.js';
 import { MODELE } from './ai.js';
+import { CORPS, lireCorps } from './corps.js';
 import { avant, seance, bilan, carteProposition, MODES } from './session-view.js';
 import { progres } from './progress-view.js';
+import { defis } from './skills-view.js';
+import { prochaines } from './skills.js';
 import { bienetre } from './wellness-view.js';
 import { repas } from './meals-view.js';
 import { assistant, aideCle } from './assistant-view.js';
@@ -43,9 +46,24 @@ const app = {
 
 function onglets(r) {
   const P = app.state.profile;
-  const pages = [['', 'seance', 'Séance'], ['progres', 'progres', 'Progrès'], P.bienetre && ['bien', 'bien', 'Bien-être'], P.repas && ['repas', 'repas', 'Repas'], ['assistant', 'ia', 'Assistant']].filter(Boolean);
+  const pages = [['', 'seance', 'Séance'], ['defis', 'defis', 'Défis'], ['progres', 'progres', 'Progrès'], P.bienetre && ['bien', 'bien', 'Bien-être'], P.repas && ['repas', 'repas', 'Repas'], ['assistant', 'ia', 'Assistant']].filter(Boolean);
   return h('nav', { class: 'onglets', 'aria-label': 'Pages' }, pages.map(([k, i, l]) => h('a', { href: '#/' + k, 'aria-current': r === k ? 'page' : null }, icon(i), l)));
 }
+
+// Taille, poids, âge : un champ vide est accepté, une valeur impossible est refusée.
+const champsCorps = () => h('div', { class: 'trio' }, Object.entries(CORPS).map(([k, [nom, unite]]) => {
+  const P = app.state.profile, i = h('input', { type: 'text', inputmode: 'decimal', maxlength: 5, value: P[k] == null ? '' : String(P[k]).replace('.', ','), oninput: () => {
+    const v = lireCorps(k, i.value); // gardé pendant la frappe, au cas où elle quitte la page aussitôt
+    if (v != null || !i.value.trim()) { P[k] = v; if (P.pret) app.commit(); }
+  }, onchange: () => {
+    const v = lireCorps(k, i.value);
+    if (i.value.trim() && v == null) { toast(`Vérifie ce champ : ${nom.toLowerCase()}.`); i.value = P[k] == null ? '' : String(P[k]).replace('.', ','); return; }
+    P[k] = v;
+    if (P.pret) app.commit();
+  } });
+  return h('label', { class: 'champ' }, `${nom} (${unite})`, i);
+}));
+const AIDE_CORPS = 'Facultatif. Sert à calculer les kilos que tu pousses aux pompes et un repère de protéines. Pas de suivi du poids, et ça reste sur ton téléphone.';
 
 /* ---------- Première ouverture ---------- */
 const etapesInstall = () => h('ol', { class: 'simple' }, ['Ouvre cette page dans Safari.', 'Touche Partager, le carré avec une flèche vers le haut.', 'Choisis « Sur l’écran d’accueil », puis « Ajouter ».', 'Ouvre l’appli avec sa nouvelle icône.'].map(x => h('li', null, x)));
@@ -63,6 +81,7 @@ function depart() {
   };
   return h('main', null, h('h1', null, 'Bienvenue'), h('p', null, 'Deux séances par semaine, à ton rythme. Tu te mesures seulement à toi-même.'),
     h('label', { class: 'champ' }, 'Ton prénom', nom),
+    champsCorps(), h('p', { class: 'petit' }, AIDE_CORPS),
     h('div', { class: 'champ' }, 'Pour les tractions, tu utilises', h('div', { class: 'duo', role: 'group', 'aria-label': 'Pour les tractions' }, choix('anneaux', 'Les anneaux'), choix('barre', 'La barre'))),
     h('div', { class: 'champ' }, 'Hauteur du support pour les pompes', h('small', null, 'Une hauteur où tu fais 5 à 6 pompes, jambes tendues, en gardant 1 ou 2 répétitions en réserve. Une table fait environ 70 cm, une chaise 45 cm.'), stepper(d.cm, { min: 10, max: CM_MAX, pas: CM_PAS, unite: 'cm', label: 'hauteur du support', onchange: v => { d.cm = v; } })),
     h('section', { class: 'carte' }, interrupteur('Rubrique bien-être', P.bienetre, v => { P.bienetre = v; }, 'Cycle et conseils. Tu peux la couper quand tu veux.')),
@@ -75,7 +94,7 @@ function accueil() {
   const { state, today } = app, p = app.planned(), but = nextGoal(state), cur = state.current;
   const jours = diffDays(today, p.date), quand = jours === 0 ? 'Aujourd’hui' : jours === 1 ? 'Demain' : majuscule(joli(p.date));
   const faite = state.sessions.some(s => s.date === today), dep = state.sauvegarde || state.creation;
-  const proposition = carteProposition(app);
+  const proposition = carteProposition(app), defi = prochaines(state)[0] || { nom: 'Tout est débloqué, bravo !' };
   const prochaine = () => h('section', { class: 'carte' }, h('small', null, faite ? 'Séance du jour faite. La prochaine :' : 'Ta prochaine séance'), h('h2', { style: 'font-size:26px' }, quand),
     h('p', null, p.type === 'dimanche' ? 'Séance complète, environ 45 min' : 'Séance courte, environ 35 min'),
     p.reporte && h('p', { class: 'petit' }, 'Reportée, sans rien perdre.'), state.modeSuivant && h('p', { class: 'petit' }, `Version choisie : ${MODES[state.modeSuivant]}.`),
@@ -86,6 +105,7 @@ function accueil() {
     cur ? reprendre() : prochaine(),
     !cur && proposition,
     !cur && !proposition && but && h('section', { class: 'carte' }, h('small', null, 'Ton prochain petit palier'), h('h2', { style: 'margin:2px 0 0' }, majuscule(but.texte)), h('div', { class: 'paliers', role: 'img', 'aria-label': `${but.fait} sur 2` }, [0, 1].map(i => h('i', { class: i < but.fait ? 'fait' : '' }))), h('p', { class: 'petit', style: 'margin-top:8px' }, `${but.fait} séance${but.fait > 1 ? 's' : ''} réussie${but.fait > 1 ? 's' : ''} sur 2, avec toutes les répétitions et jamais « dur ».`)),
+    !cur && h('section', { class: 'carte' }, h('small', null, 'Défi du moment'), h('h2', { style: 'margin:2px 0 10px' }, defi.nom), btn('Voir mes compétences', () => app.go('defis'), 'doux')),
     state.sessions.length > 0 && dep && diffDays(dep, today) >= 30 && h('section', { class: 'carte sauge' }, h('strong', null, 'Pense à ta sauvegarde du mois.'), h('p', null, 'L’iPhone peut effacer les données d’une appli web, et supprimer l’icône les efface aussi.'), btn('Sauvegarder maintenant', sauvegarder, 'doux')),
     app.maj && !cur && h('section', { class: 'carte sauge' }, h('strong', null, 'Une mise à jour est prête.'), h('p', null, 'Elle garde toutes tes données.'), btn('Mettre à jour', installerMaj, 'doux')),
     iphone() && !installee() && h('section', { class: 'carte sauge' }, h('strong', null, 'L’appli n’est pas installée.'), h('p', null, 'Les données de Safari et de l’icône peuvent être séparées.'), h('details', null, h('summary', null, 'Comment l’installer'), etapesInstall())));
@@ -120,6 +140,7 @@ function reglages() {
   const plier = (titre, ...k) => h('details', null, h('summary', null, titre), ...k);
   return h('main', null, h('h1', null, 'Réglages'),
     h('section', { class: 'carte' }, h('label', { class: 'champ', style: 'margin-top:0' }, 'Prénom', h('input', { type: 'text', maxlength: 30, value: P.prenom, onchange: e => { P.prenom = e.target.value.trim(); app.commit(); } })),
+      champsCorps(), h('p', { class: 'petit' }, AIDE_CORPS),
       choix('Tractions avec', P.accroche, [['anneaux', 'Les anneaux'], ['barre', 'La barre']], v => { P.accroche = v; app.commit(); }),
       h('div', { class: 'champ' }, 'Hauteur du support des pompes', stepper(state.levels.pompes.cm, { max: CM_MAX, pas: CM_PAS, unite: 'cm', label: 'hauteur du support', onchange: v => { state.levels.pompes = { cm: v }; app.commit(); } })),
       choix('Apparence', P.theme, [['auto', 'Comme l’iPhone'], ['clair', 'Clair'], ['sombre', 'Sombre']], v => { P.theme = v; app.commit(); theme(); })),
@@ -138,7 +159,7 @@ function reglages() {
     btn('Tout effacer', toutEffacer, 'lien'));
 }
 
-const VUES = { '': accueil, depart, avant, seance, bilan, progres, bien: bienetre, repas, assistant, reglages };
+const VUES = { '': accueil, depart, avant, seance, bilan, defis, progres, bien: bienetre, repas, assistant, reglages };
 
 /* ---------- Thème, hors réseau, démarrage ---------- */
 const sombre = matchMedia('(prefers-color-scheme: dark)');

@@ -19,6 +19,9 @@ const D = {
 };
 D.test_traction = { ...D.descente, a: D.descente.z, z: D.descente.a };
 D.test_pompe = D.descente_pompe;
+D.traction = D.test_traction;
+D.suspension = { a: [[112, 64], [120, 82], [126, 58], [132, 34], [118, 124], [118, 144], [116, 162]], z: [[116, 60], [122, 78], [127, 56], [132, 34], [120, 120], [120, 142], [118, 160]], barre: 34 };
+D.pompe_genoux = { a: [[180, 92], [160, 102], [164, 134], [166, 166], [110, 132], [72, 164], [48, 144]], z: [[184, 144], [162, 150], [142, 136], [166, 166], [110, 156], [72, 164], [48, 144]] };
 
 const pt = p => p.join(' ');
 function corps(p, cls, b, dos) {

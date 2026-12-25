@@ -2,6 +2,7 @@
 import { EX, TIRAGE, HANDSTAND, proposal, nextGoal } from './program.js';
 import { SRC } from './sources.js';
 import { CONSEILS, texteConseil } from './conseils.js';
+import { CORPS } from './corps.js';
 
 export const SCHEMA = {
   type: 'OBJECT', required: ['reponse', 'proposition'],
@@ -40,6 +41,11 @@ export function contexte(state) {
   ].join('\n');
 }
 
+// Accord à part : taille, poids et âge ne partent jamais avec le reste.
+export function contexteCorps(P) {
+  const l = Object.entries(CORPS).filter(([k]) => P[k] != null).map(([k, [nom, u]]) => `${nom.toLowerCase()} ${P[k]} ${u}`);
+  return l.length ? `Son corps : ${l.join(', ')}. Sers-t'en seulement pour les exercices et la récupération. Ne commente jamais son poids, ne calcule pas son IMC.` : '';
+}
 // Ne garde que les propositions que l'appli saurait faire elle-même.
 export function valider(state, p) {
   if (p?.type === 'seance' && ['normale', 'allegee', 'douce', 'repos'].includes(p.seance)) return { type: 'seance', seance: p.seance };

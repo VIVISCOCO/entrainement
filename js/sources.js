@@ -14,6 +14,7 @@ export const SRC = {
   sommeil: ['Sommeil et cycle', 'https://doi.org/10.1016/j.jsmc.2018.04.002'],
   nhsSpm: ['Syndrome prémenstruel, NHS', 'https://www.nhs.uk/conditions/pre-menstrual-syndrome/'],
   fer: ['Fer, Better Health Victoria', 'https://www.betterhealth.vic.gov.au/health/conditionsandtreatments/iron'],
+  proteines: ['Protéines et exercice, position de l’ISSN', 'https://pubmed.ncbi.nlm.nih.gov/28642676/'],
   photos: ['Étude sur 52 photos de repas', 'https://pmc.ncbi.nlm.nih.gov/articles/PMC12513282/'],
 };
 export const SEANCE = ['descentes', 'freiner', 'alterner', 'surelevees', 'equilibre'];

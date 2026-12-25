@@ -3,6 +3,7 @@ import { chercher, fourchette, ajouter, openFoodFacts, lireIA, SCHEMA, SYSTEME, 
 import { generate, expliquer, MESSAGES } from './ai.js';
 import { getKey } from './store.js';
 import { SRC } from './sources.js';
+import { proteines } from './corps.js';
 
 const de = ([a, b], u) => `${a} à ${b} ${u}`;
 const virgule = n => String(Math.round(n * 10) / 10).replace('.', ',');
@@ -83,6 +84,7 @@ export function repas(app) {
     h('section', { class: 'carte' }, h('h2', null, 'Aujourd’hui'),
       jour.length ? [h('div', { class: 'fourchette' }, de(somme.kcal, 'kcal')), h('p', null, `${de(somme.prot, 'g')} de protéines`), jour.map(r => h('div', { class: 'entete', style: 'padding-top:8px' }, h('span', { style: 'padding-top:10px' }, r.items.map(i => i.nom).join(', ')), h('button', { type: 'button', class: 'mini', onclick: () => { state.repas = state.repas.filter(x => x !== r); app.commit(); app.render(); } }, 'Retirer')))]
         : h('div', { class: 'vide' }, 'Rien de noté aujourd’hui.'),
+      proteines(state.profile.poids) && h('p', { style: 'margin-top:12px' }, `Repère pour toi : ${de(proteines(state.profile.poids), 'g')} de protéines par jour aident à récupérer. `, link('Source', SRC.proteines[1]), h('small', null, 'Un repère, pas un objectif. Avec une maladie des reins, demande d’abord à un médecin.')),
       h('p', { class: 'petit', style: 'margin-top:12px' }, 'Le but est de voir si tu manges assez pour récupérer. Si tu as faim ou si la fatigue s’installe, mange davantage.')),
     h('p', { class: 'petit' }, 'Ce sont des fourchettes, jamais des chiffres exacts. Dans ', link('une étude sur 52 photos', SRC.photos[1]), ', les meilleures IA testées se trompaient d’environ 36 % en moyenne et sous-estimaient les grosses portions. Valeurs : ', link('Anses, table Ciqual 2020', 'https://doi.org/10.5281/zenodo.4770600'), ' et ', link('Open Food Facts', 'https://world.openfoodfacts.org'), '.'));
 }

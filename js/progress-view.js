@@ -1,10 +1,13 @@
-import { h, btn, ask, toast, shareFile, puces } from './ui.js';
+import { h, btn, link, ask, toast, shareFile, puces } from './ui.js';
 import { EX, SUIVIS, milestones, muscleLoad, bests } from './program.js';
 import { court, joli } from './dates.js';
 import { carteCorps, NOMS } from './drawings.js';
 import { listVideos, saveVideo, deleteVideo, videoId } from './store.js';
 import { filmer } from './camera.js';
 import { MODES } from './session-view.js';
+import { kiloPompe } from './corps.js';
+import { TOUTES } from './skills.js';
+import { SRC } from './sources.js';
 
 const points = (sessions, ex, val) => sessions.map(s => {
   const x = s.sets.filter(y => y.ex === ex && y.val > 0 && !y.facile);
@@ -37,16 +40,17 @@ export function progres(app) {
   const maj = () => { app.commit(); app.render(); };
   const etape = async e => {
     if (e.date) {
-      if (await ask(e.nom, 'Retirer cette étape de ta frise ?', [['Retirer', true, 'plein'], ['Garder', null]])) { delete state.milestones[e.id]; maj(); }
+      if (await ask(e.nom, 'Retirer cette étape de ta frise ?', [['Retirer', true, 'plein'], ['Garder', null]])) { delete state.milestones[e.id]; const c = TOUTES.find(x => x.etape === e.id); if (c) delete state.competences[c.id]; maj(); }
     } else if (await ask(e.nom, 'Tu l’as réussi aujourd’hui ?', [['Oui, je l’ai fait', true, 'plein'], ['Pas encore', null]])) { state.milestones[e.id] = today; maj(); toast('Étape ajoutée à ta frise. Bravo !'); }
   };
-  const tests = S.filter(s => s.test), pompes = points(S, 'pompes', x => max(x, 'val'));
+  const tests = S.filter(s => s.test), pompes = points(S, 'pompes', x => max(x, 'val')), { cm } = state.levels.pompes, kilos = cm > 0 && kiloPompe(state.profile.poids, cm);
   const carte = (titre, aide, ...k) => h('section', { class: 'carte' }, h('h2', null, titre), aide && h('p', { class: 'petit' }, aide), ...k);
   return h('main', null, h('h1', null, 'Tes progrès'),
     h('p', { class: 'petit' }, S.length ? `${S.length} séance${S.length > 1 ? 's' : ''} depuis le ${joli(S[0].date, { day: 'numeric', month: 'long' })}, adaptées comprises.` : 'Tout s’affichera ici après ta première séance.'),
     carte('Descente de traction', 'Durée de chaque descente.', courbe(points(S, 'descente', x => max(x, 'secs')), { unite: 's', nom: 'Durée de la descente' })),
     carte('Pompes', 'Meilleure série de la séance.', courbe(pompes, { unite: 'rép.', nom: 'Répétitions de pompes' }),
-      pompes.length > 0 && [h('p', { class: 'petit', style: 'margin-top:12px' }, 'Hauteur du support. La courbe monte quand le support descend.'), courbe(points(S, 'pompes', x => Math.min(...x.map(y => y.cm))), { unite: 'cm', nom: 'Hauteur du support', inverse: true })]),
+      pompes.length > 0 && [h('p', { class: 'petit', style: 'margin-top:12px' }, 'Hauteur du support. La courbe monte quand le support descend.'), courbe(points(S, 'pompes', x => Math.min(...x.map(y => y.cm))), { unite: 'cm', nom: 'Hauteur du support', inverse: true })],
+      kilos && h('p', { class: 'petit', style: 'margin-top:12px' }, `Avec le support à ${cm} cm, tu pousses environ ${kilos} kg à chaque pompe. Mains au sol, ce sera environ ${kiloPompe(state.profile.poids, 0)} kg. `, link('Source', SRC.surelevees[1]))),
     carte('Handstand', 'Meilleure tenue de la séance.', courbe(points(S, 'handstand', x => max(x, 'val')), { unite: 's', nom: 'Secondes de handstand' })),
     tops.length > 0 && carte('Tes meilleures marques', null, h('ul', { class: 'simple' }, tops.map(t => h('li', null, t)))),
     carte('Les grandes étapes', null, h('ol', { class: 'frise' }, milestones(state).map(e => h('li', { class: e.date ? 'fait' : '' }, h('strong', null, e.nom), h('small', null, e.date ? joli(e.date, { day: 'numeric', month: 'long', year: 'numeric' }) : 'à venir'), !e.auto && h('button', { type: 'button', onclick: () => etape(e) }, e.date ? 'Modifier' : 'Je l’ai fait')))),

@@ -46,7 +46,7 @@ function ecran(titre) {
 // Suit un exercice. Rend { val, conseil } ou null si elle ferme.
 export function suivre(s) {
   return new Promise(async fin => {
-    const c = POSE[s.ex], e = ecran(EX[s.ex].nom), but = s.kind === 'tenue' ? s.secs : s.reps;
+    const c = POSE[s.ex], e = ecran(s.defi?.nom || EX[s.ex].nom), but = s.kind === 'tenue' ? s.secs : s.reps;
     let marche = true;
     const quitter = v => { marche = false; e.fermer(); fin(v); };
     if (!c.verifie) e.el.firstChild.append(' ', h('span', { class: 'etiquette' }, 'en test'));
@@ -64,8 +64,9 @@ export function suivre(s) {
     const toile = h('canvas'), compte = h('div', { class: 'compte' }, '0');
     e.vue.append(toile, compte);
     e.actions.prepend(h('div', { class: 'duo' },
-      btn("J'ai fini", () => quitter({ val: tr.valeur(), conseil: tr.conseil() })),
+      btn("J'ai fini", () => quitter(bilan())),
       btn('Autre caméra', () => e.tourner().catch(x => { quitter(null); toast(raison(x), 6000); }), 'doux')));
+    const bilan = () => ({ val: tr.valeur(), conseil: tr.conseil(), valide: tr.valide, ok: !!s.defi && tr.valide(s.defi), raison: s.defi && tr.raison(s.defi) });
     const g = toile.getContext('2d');
     let avant = 0, dernierT = -1, bip = false;
     const boucle = () => {
@@ -83,10 +84,11 @@ export function suivre(s) {
             g.beginPath(); g.moveTo(pts[a].x * toile.width, pts[a].y * toile.height); g.lineTo(pts[b].x * toile.width, pts[b].y * toile.height); g.stroke();
           }
         }
-        const n = tr.valeur();
-        compte.textContent = s.kind === 'tenue' ? n + ' s' : n;
+        const n = s.defi ? tr.compte(s.defi) : tr.valeur();
+        compte.textContent = n + (s.kind === 'tenue' ? ' s' : '') + (s.defi ? ` / ${s.defi.but}` : '');
         e.dit.textContent = !r.visible ? `Je te vois mal. ${c.place}` : c.type === 'tenue' ? (r.enPlace ? 'Je te vois, tiens bon.' : 'Je te vois. Prends la position.') : 'Je te vois, vas-y.';
         if (n > avant && s.kind !== 'tenue') beep([720], 0.07);
+        if (s.defi && tr.valide(s.defi)) return quitter(bilan()); // réussi : pas besoin de toucher l'écran
         if (n >= but && !bip) { bip = true; beep([660, 880]); }
         avant = n;
       }

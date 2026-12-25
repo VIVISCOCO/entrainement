@@ -6,6 +6,8 @@ import { phaseAt, secondsLeft, mmss } from './timer.js';
 import { dessin } from './drawings.js';
 import { suivre, filmer } from './camera.js';
 import { saveVideo, listVideos } from './store.js';
+import { kiloPompe } from './corps.js';
+import { prouvee, debloquer } from './skills.js';
 
 export const MODES = { normale: 'normale', allegee: 'allégée', douce: 'douce', repos: 'repos' };
 const consigne = (s, app) => s.ex === 'descente'
@@ -120,7 +122,10 @@ function pret(app, cur, s, haut, { maj, change }) {
     if (!r || state.current !== cur || E.step(cur) !== s) return;
     E.finishWork(cur, Date.now(), r.val);
     cur.conseil = r.conseil;
+    const c = prouvee(state, s, r.valide);
+    if (c) debloquer(state, c, app.today, true);
     maj();
+    if (c) toast(`Compétence débloquée : ${c.nom} !`, 6000); // pas de fenêtre : le signal de fin de repos doit rester visible
   };
   const video = async () => {
     const blob = await filmer(s.ex);
@@ -134,7 +139,8 @@ function pret(app, cur, s, haut, { maj, change }) {
     listVideos().then(v => { app.filmes = new Set(v.map(x => x.ex)); if (app.filmes.has(s.ex)) app.render(); }).catch(() => {});
   }
   return h('main', { class: 'plein' }, haut,
-    h('div', { class: 'scene' }, h('div', { svg: dessin(s.ex) }), h('h1', null, EX[s.ex].nom), h('div', { class: 'cible' }, objectif(s)), s.detail && h('div', { class: 'suite' }, s.detail), h('p', null, consigne(s, app)), suivi && (s.kind === 'reps' || s.kind === 'lent') && h('p', { class: 'petit' }, 'Garde 1 ou 2 répétitions en réserve.')),
+    h('div', { class: 'scene' }, h('div', { svg: dessin(s.ex) }), h('h1', null, EX[s.ex].nom), h('div', { class: 'cible' }, objectif(s)), s.detail && h('div', { class: 'suite' }, s.detail), s.ex === 'pompes' && kiloPompe(state.profile.poids, s.cm) && h('div', { class: 'suite' }, `Tu pousses environ ${kiloPompe(state.profile.poids, s.cm)} kg`), h('p', null, consigne(s, app)), suivi && (s.kind === 'reps' || s.kind === 'lent') && h('p', { class: 'petit' }, 'Garde 1 ou 2 répétitions en réserve.')),
+    EX[s.ex].erreur && h('details', { style: 'text-align:center' }, h('summary', null, 'Erreur fréquente'), h('p', null, `À éviter : ${EX[s.ex].erreur}`)),
     premiere && !app.filmes.has(s.ex) && btn('Filmer mon point de départ', video, 'lien'),
     s.kind === 'test' ? essai(v => { unlockSound(); E.finishWork(cur, Date.now(), v); change('serie'); })
       : h('div', { class: 'pile', style: 'margin:0' },

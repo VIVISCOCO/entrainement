@@ -1,7 +1,7 @@
 import { h, btn, ask, toast, link, interrupteur } from './ui.js';
 import { generate, expliquer } from './ai.js';
 import { getKey } from './store.js';
-import { SYSTEME, SCHEMA, contexte, valider, decouper, alerte, ALERTES } from './coach.js';
+import { SYSTEME, SCHEMA, contexte, contexteCorps, valider, decouper, alerte, ALERTES } from './coach.js';
 import { decide } from './program.js';
 import { MODES } from './session-view.js';
 
@@ -47,7 +47,8 @@ export function assistant(app) {
     try {
       const messages = chat.filter(m => !m.local).slice(-12).map(({ role, text }) => ({ role, text }));
       while (messages[0]?.role === 'model') messages.shift();
-      const system = SYSTEME + (state.profile.partage ? `\n\nCONTEXTE, partagé avec son accord :\n${contexte(state)}` : '\n\nElle ne partage pas ses séances : ne prétends pas les connaître.');
+      const system = SYSTEME + (state.profile.partage ? `\n\nCONTEXTE, partagé avec son accord :\n${contexte(state)}` : '\n\nElle ne partage pas ses séances : ne prétends pas les connaître.')
+        + (state.profile.partageCorps ? `\n\n${contexteCorps(state.profile)}` : '');
       const r = await generate({ system, messages, schema: SCHEMA, modele: state.profile.modele });
       if (!r?.reponse) throw { code: 'vide' };
       const p = valider(state, r.proposition);
@@ -66,5 +67,6 @@ export function assistant(app) {
       h('div', { class: 'pile', style: 'margin-bottom:16px' }, ['Comment bien freiner une descente de traction ?', 'Je suis fatiguée, quelle séance choisir ?', 'Résume mes progrès'].map(x => btn(x, () => envoyer(x), 'doux')))),
     h('div', { class: 'fil', 'aria-live': 'polite' }, chat.map(m => [bulle(m), offre(m)]), app.reflechit && h('div', { class: 'bulle' }, 'Je réfléchis…')),
     h('form', { class: 'saisie', onsubmit: e => { e.preventDefault(); envoyer(); } }, saisie, h('button', { class: 'btn plein', disabled: !!app.reflechit }, 'Envoyer')),
-    h('section', { class: 'carte', style: 'margin-top:14px' }, interrupteur('Partager mes séances et mes objectifs', state.profile.partage, v => { state.profile.partage = v; app.commit(); }, 'Jamais tes règles, tes douleurs, tes mots libres ni tes vidéos'), chat.length > 0 && btn('Effacer la discussion', effacer, 'lien')));
+    h('section', { class: 'carte', style: 'margin-top:14px' }, interrupteur('Partager mes séances et mes objectifs', state.profile.partage, v => { state.profile.partage = v; app.commit(); }, 'Jamais tes règles, tes douleurs, tes mots libres ni tes vidéos'),
+      interrupteur('Partager ma taille, mon poids et mon âge', state.profile.partageCorps, v => { state.profile.partageCorps = v; app.commit(); }, 'Pour des réponses plus adaptées. Envoyés à Google avec tes messages'), chat.length > 0 && btn('Effacer la discussion', effacer, 'lien')));
 }

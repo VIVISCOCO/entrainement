@@ -90,3 +90,11 @@ details { margin: 8px 0; } summary { min-height: 44px; display: flex; align-item
 ul.simple { margin: 0; padding-left: 20px; } ul.simple li { margin: 6px 0; }
 @media (max-height: 720px) { .dessin { max-height: 26dvh; } .scene p { font-size: 17px; } h1 { font-size: 27px; } }
 @media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: .01s !important; transition: none !important; } .signal { animation: none; } }
+
+/* Compétences */
+.arbre { list-style: none; margin: 0; padding: 0; } .arbre li { position: relative; } .arbre li:not(:last-child)::after { content: ''; position: absolute; left: 25px; top: 58px; bottom: -6px; width: 3px; background: var(--trait); } .arbre li.fait:not(:last-child)::after { background: var(--rose); }
+.arbre button { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 68px; padding: 8px 0; background: none; border: 0; text-align: left; } .arbre button:disabled { cursor: default; color: var(--doux); }
+.medaille { flex: none; display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--creux); color: var(--doux); border: 2px solid var(--trait); }
+.fait .medaille, .medaille.grande { background: var(--rose); border-color: var(--rose); color: var(--sur-rose); } .ouvert .medaille { background: var(--carte); border-color: var(--rose); color: var(--rose); }
+.medaille.grande { width: 96px; height: 96px; margin: 8px auto 16px; animation: gagne .5s cubic-bezier(.2, .9, .3, 1); } @keyframes gagne { from { transform: scale(.6); opacity: 0; } }
+.jauge { height: 10px; margin-top: 10px; border-radius: 5px; background: var(--creux); overflow: hidden; } .jauge i { display: block; height: 100%; border-radius: 5px; background: var(--rose); }

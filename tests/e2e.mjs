@@ -58,10 +58,12 @@ for (const [nav, moteur] of [['Safari', wk], ['Chrome', cr]]) await essai(`premi
   const p = await page(moteur);
   await vu(p, 'Installe d’abord'); await b(p, 'Continuer sans installer').click();
   await p.getByLabel('Ton prénom').fill('Alix');
+  await p.getByLabel('Taille (cm)').fill('168'); await p.getByLabel('Poids (kg)').fill('6'); await p.getByLabel('Âge').focus(); await vu(p, 'Vérifie ce champ'); await p.getByLabel('Poids (kg)').fill('60,5');
   await b(p, 'C’est parti').click(); await vu(p, 'Choisis les anneaux');
   await b(p, 'La barre').click(); await b(p, 'Moins : hauteur du support').click(); await b(p, 'C’est parti').click();
   await vu(p, 'Bonjour Alix'); await vu(p, 'Aujourd’hui');
   await partir(p);
+  assert.deepEqual((({ taille, poids, age }) => [taille, poids, age])((await etat(p)).profile), [168, 60.5, null]);
   const s0 = (await etat(p)).current; assert.equal(s0.steps.filter(x => x.ex === 'descente')[0].reps, 2);
   // Chrono réel : 90 s d'échauffement
   await b(p, 'Commencer').click(); await p.clock.runFor(30e3); assert.equal(await p.locator('.chrono').textContent(), '1:00');
@@ -81,7 +83,7 @@ for (const [nav, moteur] of [['Safari', wk], ['Chrome', cr]]) await essai(`premi
   assert.equal(await jouer(p), 18 - 2); // programme : 5 + 3×(1+1) + 2×(1+1) + 3 = 18 séries, 2 déjà notées
   await vu(p, 'Séance faite'); await p.getByLabel('Un petit mot').fill('ça va'); await b(p, 'Terminer').click();
   const s = (await etat(p)).sessions[0]; assert.equal(s.note, 'ça va'); assert.equal(s.sets.length, 18); assert.equal(s.levels.pompes.cm, 50);
-  await vu(p, 'Séance du jour faite'); await p.context().close();
+  await vu(p, 'Séance du jour faite'); await p.getByRole('link', { name: 'Progrès' }).click(); await vu(p, 'tu pousses environ 28 kg'); await p.context().close();
 });
 
 await essai('dimanche complet avec test, puis changement accepté', async () => {
@@ -180,15 +182,15 @@ await essai('repas : à la main, sans clé, réponse simulée, sans réseau', as
 
 await essai('assistant : sans clé, consentement, proposition, refus, alerte, liens, sans réseau', async () => {
   let p = await page(wk, { etat: rempli(2), route: 'assistant' }); await vu(p, 'Ajouter ta clé gratuite'); await p.context().close();
-  p = await page(wk, { etat: rempli(2), cle: 'x', route: 'assistant' });
+  const da = rempli(2); da.profile.poids = 61; p = await page(wk, { etat: da, cle: 'x', route: 'assistant' });
   let rep, envoi; await p.route('https://generativelanguage.googleapis.com/**', r => { envoi = r.request().postData(); r.fulfill({ json: { candidates: [{ content: { parts: [{ text: JSON.stringify(rep) }] } }] } }); });
   const dire = async t => { await p.getByLabel('Ta question').fill(t); await b(p, 'Envoyer').click(); };
   rep = { reponse: 'Voir https://faux.example/x et https://pubmed.ncbi.nlm.nih.gov/18981046/.', proposition: { type: 'durcir', exercice: 'handstand' } };
   await dire('Durcis mon handstand'); await vu(p, 'des personnes peuvent le lire'); await b(p, 'J’ai compris').click();
   await vu(p, 'ne suit pas encore les règles'); await vu(p, '[lien retiré]'); assert.equal(await p.locator('.bulle a').count(), 1); assert.ok(!envoi.includes('Niveaux actuels'));
   rep = { reponse: 'Va doucement.', proposition: { type: 'seance', seance: 'douce' } };
-  await p.getByRole('switch').click(); await dire('Je suis crevée'); await vu(p, 'Pour la prochaine fois'); assert.ok(envoi.includes('Niveaux actuels') && !envoi.includes('Alix')); await b(p, 'J’accepte').click(); assert.equal((await etat(p)).modeSuivant, 'douce');
-  await dire('douleur vive au poignet'); await vu(p, 'Arrête la séance.');
+  await p.getByRole('switch').first().click(); await dire('Je suis crevée'); await vu(p, 'Pour la prochaine fois'); assert.ok(envoi.includes('Niveaux actuels') && !envoi.includes('Alix') && !envoi.includes('61 kg')); await p.getByRole('switch').nth(1).click(); await b(p, 'J’accepte').click(); assert.equal((await etat(p)).modeSuivant, 'douce');
+  await dire('douleur vive au poignet'); await vu(p, 'Arrête la séance.'); await p.waitForTimeout(300); assert.ok(envoi.includes('61 kg'));
   envoi = null; await dire('j’ai envie d’en finir'); await vu(p, '000 en Australie, 112'); assert.equal(envoi, null);
   await p.context().setOffline(true); await dire('coucou'); await vu(p, /pas de réseau/);
   await b(p, 'Effacer la discussion').click(); await b(p, 'Effacer').click(); assert.equal((await etat(p)).chat.length, 0); await p.context().close();
@@ -245,6 +247,21 @@ await essai('caméra : suivi, image sans personne, vidéos avant et après', asy
   await p.goto(srv.url + '#/progres'); await b(p, 'Filmer').click(); await b(p, 'Filmer 10 secondes').click(); await p.getByText('Tu gardes cette vidéo ?').waitFor({ timeout: 25e3 }); await b(p, 'Garder').click(); await vu(p, 'La première');
   await p.evaluate(() => new Promise(ok => { const r = indexedDB.open('entrainement'); r.onsuccess = () => { const s = r.result.transaction('videos', 'readwrite').objectStore('videos'); s.getAll().onsuccess = e => { const v = e.target.result[0]; s.put({ ...v, id: v.ex + '|2020-01', date: '2020-01-05' }).onsuccess = ok; }; }; }));
   await p.reload(); await p.goto(srv.url + '#/progres'); await vu(p, 'La dernière'); assert.equal(await p.locator('.videos video').count(), 2); await b(p, 'Lancer les deux').click(); await p.waitForTimeout(500); assert.ok(await p.evaluate(() => [...document.querySelectorAll('.videos video')].every(v => !v.paused))); await p.context().close();
+});
+// L'appli reçoit les vraies positions de douze pompes sur les genoux, à la place de ce que verrait la caméra.
+await essai('compétences : validée par la caméra, refusée, notée à la main, retirée', async () => {
+  const d = rempli(2); d.sessions.forEach(x => { x.test = null; }); const p = await page(cam, { etat: d, ctx: { permissions: ['camera'] }, date: null });
+  const v = readFileSync('tests/donnees/pompes-genoux.json', 'utf8');
+  await p.route('**/vendor/vision_bundle.mjs', r => r.fulfill({ contentType: 'text/javascript', body: `const v = ${v}; export const PoseLandmarker = { createFromOptions: async () => { let i = 0; return { detectForVideo() { const f = v.images[Math.min(i++, v.images.length - 1)], lm = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 })); v.points.forEach((k, j) => { lm[k] = { x: f[j][0], y: f[j][1], visibility: 0.9 }; }); return { landmarks: [lm] }; } }; } };` }));
+  await p.getByRole('link', { name: 'Défis' }).click(); await vu(p, '0 débloquée sur 20');
+  assert.ok(await b(p, /5 pompes, support à 60/, false).isDisabled());
+  // Mauvais exercice d'abord : des pompes ne valident pas une tenue de gainage
+  await b(p, /Hollow body, 20 s/, false).click(); await vu(p, 'Erreur fréquente'); await b(p, 'Valider avec la caméra').click(); await p.locator('.cam .compte').waitFor({ timeout: 20e3 }); await p.waitForTimeout(1500); await b(p, "J'ai fini").click(); await vu(p, 'Pas encore validée'); await b(p, 'Plus tard').click(); assert.equal(Object.keys((await etat(p)).competences).length, 0);
+  await p.reload(); await b(p, /10 pompes sur les genoux/, false).click(); await b(p, 'Valider avec la caméra').click();
+  await p.getByText('Compétence débloquée !').waitFor({ timeout: 60e3 }); await vu(p, 'La suite s’ouvre : 5 pompes, support à 60'); assert.equal((await etat(p)).competences.genoux10.camera, true); assert.equal(await p.locator('.cam').count(), 0);
+  await p.screenshot({ path: 'tests/captures/bravo.png' }); await b(p, 'Continuer').click(); await vu(p, '1 débloquée sur 20'); await vu(p, 'Validée par la caméra');
+  await b(p, /5 pompes, support à 60/, false).click(); await b(p, 'Je l’ai déjà réussie').click(); await b(p, 'Continuer').click(); assert.equal((await etat(p)).competences.pompes60.camera, false);
+  await b(p, /5 pompes, support à 60/, false).click(); await b(p, 'Retirer').click(); await vu(p, '1 débloquée sur 20'); await p.context().close();
 });
 await cam.close(); await wk.close(); srv.stop();
 if (erreurs.length) { rates++; console.log('✖ erreurs dans la page :', [...new Set(erreurs)].join('\n   ')); }
