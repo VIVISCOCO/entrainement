@@ -1,5 +1,5 @@
 import { h, btn, link, ask, toast, shareFile, puces } from './ui.js';
-import { EX, SUIVIS, milestones, muscleLoad, bests } from './program.js';
+import { EX, SUIVIS, milestones, muscleLoad, bests, repere } from './program.js';
 import { court, joli } from './dates.js';
 import { carteCorps, NOMS } from './drawings.js';
 import { listVideos, saveVideo, deleteVideo, videoId } from './store.js';
@@ -15,7 +15,7 @@ const points = (sessions, ex, val) => sessions.map(s => {
 }).filter(Boolean);
 const max = (x, k) => Math.max(...x.map(y => y[k]));
 
-function courbe(pts, { unite, nom, inverse = false }) {
+function courbe(pts, { unite, nom, inverse = false, dire = v => `${v} ${unite}` }) {
   if (!pts.length) return h('div', { class: 'vide' }, 'La courbe commence après ta première séance.');
   const W = 320, H = 130, g = 34, d = 14, t = 20, b = 24;
   const ys = pts.map(p => p.y);
@@ -27,12 +27,12 @@ function courbe(pts, { unite, nom, inverse = false }) {
   let l = `M${P[0]}`; // courbe douce, sans dépasser les vraies valeurs
   for (let i = 1; i < P.length; i++) { const m = ((+P[i - 1][0] + +P[i][0]) / 2).toFixed(1); l += `C${m},${P[i - 1][1]} ${m},${P[i][1]} ${P[i]}`; }
   const der = pts.at(-1), [dx, dy] = P.at(-1), r = pts.length > 12 ? 3 : 4.5, axe = inverse ? [lo, hi] : [hi, lo];
-  const svg = `<svg class="courbe" viewBox="0 0 ${W} ${H}" role="img" aria-label="${nom} : ${pts.length} mesure${pts.length > 1 ? 's' : ''}, dernière ${der.y} ${unite}">
-<path class="axe" d="M${g} ${t}H${W - d}M${g} ${H - b}H${W - d}"/><text x="${g - 8}" y="${t + 4}" text-anchor="end">${axe[0]}</text><text x="${g - 8}" y="${H - b + 4}" text-anchor="end">${axe[1]}</text>
+  const svg = `<svg class="courbe" viewBox="0 0 ${W} ${H}" role="img" aria-label="${nom} : ${pts.length} mesure${pts.length > 1 ? 's' : ''}, dernière ${dire(der.y)}">
+<path class="axe" d="M${g} ${t}H${W - d}M${g} ${H - b}H${W - d}"/><text x="${g - 8}" y="${t + 4}" text-anchor="end">${unite ? axe[0] : ''}</text><text x="${g - 8}" y="${H - b + 4}" text-anchor="end">${unite ? axe[1] : ''}</text>
 ${pts.length > 1 ? `<path class="ligne" d="${l}"/>` : ''}${P.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${i === P.length - 1 ? 5.5 : r}"/>`).join('')}
-<text class="fort" x="${Math.min(+dx, W - 26)}" y="${+dy < 34 ? +dy + 21 : +dy - 11}" text-anchor="middle">${der.y} ${unite}</text>
+<text class="fort" x="${unite ? Math.min(+dx, W - 26) : Math.max(+dx, 170)}" y="${+dy < 34 ? +dy + 21 : +dy - 11}" text-anchor="${unite ? 'middle' : 'end'}">${dire(der.y)}</text>
 <text x="${g}" y="${H - 6}">${pts.length > 1 ? court(pts[0].date) : ''}</text><text x="${W - d}" y="${H - 6}" text-anchor="end">${court(der.date)}</text></svg>`;
-  return h('div', null, h('div', { svg }), pts.length > 1 && h('details', null, h('summary', null, 'Voir les chiffres'), h('ul', { class: 'simple' }, [...pts].reverse().map(p => h('li', null, `${court(p.date)} : ${p.y} ${unite}`)))));
+  return h('div', null, h('div', { svg }), pts.length > 1 && h('details', null, h('summary', null, 'Voir les chiffres'), h('ul', { class: 'simple' }, [...pts].reverse().map(p => h('li', null, `${court(p.date)} : ${dire(p.y)}`)))));
 }
 
 export function progres(app) {
@@ -49,8 +49,8 @@ export function progres(app) {
     h('p', { class: 'petit' }, S.length ? `${S.length} séance${S.length > 1 ? 's' : ''} depuis le ${joli(S[0].date, { day: 'numeric', month: 'long' })}, adaptées comprises.` : 'Tout s’affichera ici après ta première séance.'),
     carte('Descente de traction', 'Durée de chaque descente.', courbe(points(S, 'descente', x => max(x, 'secs')), { unite: 's', nom: 'Durée de la descente' })),
     carte('Pompes', 'Meilleure série de la séance.', courbe(pompes, { unite: 'rép.', nom: 'Répétitions de pompes' }),
-      pompes.length > 0 && [h('p', { class: 'petit', style: 'margin-top:12px' }, 'Hauteur du support. La courbe monte quand le support descend.'), courbe(points(S, 'pompes', x => Math.min(...x.map(y => y.cm))), { unite: 'cm', nom: 'Hauteur du support', inverse: true })],
-      kilos && h('p', { class: 'petit', style: 'margin-top:12px' }, `Avec le support à ${cm} cm, tu pousses environ ${kilos} kg à chaque pompe. Mains au sol, ce sera environ ${kiloPompe(state.profile.poids, 0)} kg. `, link('Source', SRC.surelevees[1]))),
+      pompes.length > 0 && [h('p', { class: 'petit', style: 'margin-top:12px' }, 'Hauteur de tes mains. La courbe monte quand tu descends d’un cran.'), courbe(points(S, 'pompes', x => Math.min(...x.map(y => y.cm))), { nom: 'Hauteur des mains', inverse: true, dire: repere })],
+      kilos && h('p', { class: 'petit', style: 'margin-top:12px' }, `Mains ${repere(cm)}, tu pousses environ ${kilos} kg à chaque pompe. Mains au sol, ce sera environ ${kiloPompe(state.profile.poids, 0)} kg. `, link('Source', SRC.surelevees[1]))),
     carte('Handstand', 'Meilleure tenue de la séance.', courbe(points(S, 'handstand', x => max(x, 'val')), { unite: 's', nom: 'Secondes de handstand' })),
     tops.length > 0 && carte('Tes meilleures marques', null, h('ul', { class: 'simple' }, tops.map(t => h('li', null, t)))),
     carte('Les grandes étapes', null, h('ol', { class: 'frise' }, milestones(state).map(e => h('li', { class: e.date ? 'fait' : '' }, h('strong', null, e.nom), h('small', null, e.date ? joli(e.date, { day: 'numeric', month: 'long', year: 'numeric' }) : 'à venir'), !e.auto && h('button', { type: 'button', onclick: () => etape(e) }, e.date ? 'Modifier' : 'Je l’ai fait')))),

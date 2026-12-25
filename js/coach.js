@@ -1,5 +1,5 @@
 // Règles de l'assistant, sans écran : ce qu'il sait, ce qu'on lui envoie, ce qu'on accepte de lui.
-import { EX, TIRAGE, HANDSTAND, proposal, nextGoal } from './program.js';
+import { EX, TIRAGE, HANDSTAND, proposal, nextGoal, REPERES, repere } from './program.js';
 import { SRC } from './sources.js';
 import { CONSEILS, texteConseil } from './conseils.js';
 import { CORPS } from './corps.js';
@@ -13,9 +13,9 @@ export const SCHEMA = {
 };
 export const SYSTEME = `Tu es l'assistant d'une appli d'entraînement au poids du corps. Tu parles à une débutante, en français simple, en la tutoyant, avec un ton chaleureux et honnête. Réponds en 2 à 5 phrases, sans titre ni tableau ni mise en forme Markdown.
 
-PROGRAMME. Dimanche, environ 45 min : échauffement ; handstand ventre face au mur 5 × 20 s ; bloc force, 4 tours : 3 descentes de traction de 5 s puis 5 à 6 pompes mains surélevées ; bloc volume, 3 tours : 8 tirages inclinés puis 4 descentes de pompe de 4 s ; gainage hollow body 3 × 20 s. Mercredi, environ 35 min : pareil avec 3 tours de force et 2 de volume. 90 s de repos après chaque exercice des blocs. Toujours garder 1 à 2 répétitions en réserve.
+PROGRAMME. Dimanche, environ 45 min : échauffement ; handstand ventre face au mur 5 × 20 s ; bloc force, 4 tours : 3 descentes de traction de 5 s puis 5 à 6 pompes inclinées, aux anneaux ou sur un support ; bloc volume, 3 tours : 8 tirages inclinés puis 4 descentes de pompe de 4 s ; gainage hollow body 3 × 20 s. Mercredi, environ 35 min : pareil avec 3 tours de force et 2 de volume. 90 s de repos après chaque exercice des blocs. Toujours garder 1 à 2 répétitions en réserve.
 CONSIGNES : ${Object.values(EX).map(e => `${e.nom} : ${e.consigne}`).join(' ')} Si elle tombe d'un coup dans la descente de traction, elle garde un pied au sol.
-RÈGLES DE PROGRESSION, gérées par l'appli et non par toi : semaines 1 et 2, 2 descentes au lieu de 3. Durcir seulement après deux séances réussies de suite (tout fait, jamais noté « dur »), un seul changement à la fois : descente de 5 à 8 s puis une répétition de plus ; pompes, support 10 cm plus bas ; tirage, pieds plus avancés ; handstand, décoller un pied puis l'autre. Test d'une traction et d'une pompe toutes les 3 semaines, puis une semaine à moitié moins de tours. Une séance manquée ne remet rien à zéro.
+RÈGLES DE PROGRESSION, gérées par l'appli et non par toi : semaines 1 et 2, 2 descentes au lieu de 3. Durcir seulement après deux séances réussies de suite (tout fait, jamais noté « dur »), un seul changement à la fois : descente de 5 à 8 s puis une répétition de plus ; pompes, mains un cran plus bas (${REPERES.map(r => r[1]).join(', ')}) ; tirage, pieds plus avancés ; handstand, décoller un pied puis l'autre. Test d'une traction et d'une pompe toutes les 3 semaines, puis une semaine à moitié moins de tours. Une séance manquée ne remet rien à zéro.
 SÉANCES POSSIBLES : normale ; allegee (moitié moins de tours, versions faciles) ; douce (15 à 20 min de mobilité) ; repos. Le choix suit ce qu'elle ressent, jamais une date du cycle. Aucune séance adaptée n'est un échec.
 
 BIEN-ÊTRE : ${CONSEILS.map(c => `${texteConseil(c, [])} (preuve : ${c.preuve})`).join(' ')}
@@ -30,8 +30,8 @@ PROPOSITION : tu ne changes jamais le programme. "durcir" seulement si le contex
 export function contexte(state) {
   const p = proposal(state), L = state.levels, g = nextGoal(state);
   return [
-    `Ses objectifs, dans l'ordre : une première traction, 3 à 5 pompes propres, puis le handstand sans mur. Son travail est physique : la récupération compte beaucoup. Tractions avec ${state.profile.accroche === 'barre' ? 'une barre' : 'des anneaux'}.`,
-    `Niveaux actuels : descente ${L.descente.reps} × ${L.descente.secs} s ; support des pompes à ${L.pompes.cm} cm ; tirage ${TIRAGE[L.tirage.n]} ; handstand ${HANDSTAND[L.handstand.n]}.`,
+    `Ses objectifs, dans l'ordre : une première traction, 3 à 5 pompes propres, puis le handstand sans mur. Son travail est physique : la récupération compte beaucoup. Elle s’entraîne surtout avec ${state.profile.accroche === 'barre' ? 'une barre et un support' : 'des anneaux, pompes et tractions comprises'}.`,
+    `Niveaux actuels : descente ${L.descente.reps} × ${L.descente.secs} s ; pompes mains ${repere(L.pompes.cm)} ; tirage ${TIRAGE[L.tirage.n]} ; handstand ${HANDSTAND[L.handstand.n]}.`,
     p ? `Changement prêt : ${p.ex} (${p.texte})` : `Aucun changement n'est prêt. Prochain palier : ${g?.texte ?? 'aucun'}, ${g?.fait ?? 0} réussite(s) sur 2.`,
     ...state.sessions.slice(-4).map(s => {
       const par = {};

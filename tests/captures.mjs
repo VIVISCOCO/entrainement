@@ -28,7 +28,7 @@ if (process.argv[1]?.endsWith('captures.mjs')) {
   const chat = rempli(4); chat.vu = { chat: 1 }; chat.chat = [{ role: 'user', text: 'Je suis fatiguée, quelle séance choisir ?' }, { role: 'model', text: 'Écoute ce que tu ressens. Une séance allégée garde le rythme avec moitié moins de tours, et elle compte comme faite.', prop: { type: 'seance', seance: 'allegee' } }];
   const jeu = rempli(4); jeu.competences = { genoux10: { date: '2026-06-01', camera: true }, pompes60: { date: '2026-06-05', camera: false }, mur20: { date: '2026-06-05', camera: true } };
   const vues = [['defis', jeu, 'defis'], ['defi', jeu, 'defis', p => p.getByRole('button', { name: /30 s en suspension/ }).click()], ['depart', fresh(), ''], ['accueil', rempli(4), ''], ['avant', rempli(4), 'avant', p => p.getByRole('button', { name: 'Moyen' }).click()], ['progres0', rempli(0), 'progres'], ['progres1', rempli(1), 'progres'], ['progres20', rempli(20), 'progres'], ['bien', rempli(4), 'bien', p => p.getByRole('button', { name: 'fatigue' }).click()], ['repas', rempli(2), 'repas', async p => { await p.getByLabel('Chercher un aliment').fill('riz'); await p.getByRole('button', { name: /Riz blanc/ }).click(); }], ['assistant', chat, 'assistant'], ['assistant-sans', rempli(2), 'assistant'], ['reglages', rempli(2), 'reglages'], ['bilan', rempli(3), 'bilan'],
-    ['pret', cur('descente', 'pret'), 'seance'], ['travail', cur('handstand', 'travail'), 'seance'], ['repos', cur('pompes', 'repos'), 'seance']];
+    ['pret', cur('descente', 'pret'), 'seance'], ['pret-pompes', cur('pompes', 'pret'), 'seance'], ['pret-tirage', cur('tirage', 'pret'), 'seance'], ['travail', cur('handstand', 'travail'), 'seance'], ['repos', cur('pompes', 'repos'), 'seance']];
   const filtre = process.argv[2];
   for (const theme of ['light', 'dark']) {
     const c = await b.newContext({ ...devices['iPhone 13'], colorScheme: theme, serviceWorkers: 'block' });
@@ -42,7 +42,7 @@ if (process.argv[1]?.endsWith('captures.mjs')) {
       if (agir) await agir(p);
       await p.waitForTimeout(150);
       const large = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth); if (large > 0) console.log(nom, 'déborde de', large);
-      await p.screenshot({ path: `${DIR}${nom}-${theme}.png`, fullPage: !['pret', 'travail', 'repos'].includes(nom) });
+      await p.screenshot({ path: `${DIR}${nom}-${theme}.png`, fullPage: !/^(pret|travail|repos)/.test(nom) });
       await p.close();
     }
     await c.close();

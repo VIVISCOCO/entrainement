@@ -1,6 +1,6 @@
 import { h, btn, ask, toast, icon, keepAwake, unlockSound, beep } from './ui.js';
 import { arbre, prochaines, nombre, debloquer, retirer, TOUTES } from './skills.js';
-import { EX } from './program.js';
+import { fiche } from './program.js';
 import { dessin } from './drawings.js';
 import { suivre } from './camera.js';
 import { POSE } from './pose-config.js';
@@ -25,7 +25,7 @@ async function relever(app, c) {
 function noter(app, c) { debloquer(app.state, c, app.today, false); app.commit(); app.render(); return bravo(app, c); }
 async function ouvrir(app, c) {
   if (app.state.current) return toast('Termine d’abord ta séance en cours.');
-  const v = await ask(c.nom, [h('div', { svg: dessin(c.dessin || c.ex) }), h('p', null, EX[c.ex].consigne), h('p', null, h('strong', null, 'Erreur fréquente : '), EX[c.ex].erreur), c.aide && h('p', null, c.aide), h('p', { class: 'petit' }, `Téléphone : ${POSE[c.ex].place} Échauffe-toi avant, et arrête si tu as mal.`)].filter(Boolean),
+  const f = fiche(c.ex, app.state.profile.accroche, c.cm), v = await ask(c.nom, [h('div', { svg: dessin(f.dessin, app.state.profile.accroche) }), h('p', null, f.consigne), h('p', null, h('strong', null, 'Erreur fréquente : '), f.erreur), c.aide && h('p', null, c.aide), h('p', { class: 'petit' }, `Téléphone : ${POSE[c.ex].place} Échauffe-toi avant, et arrête si tu as mal.`)].filter(Boolean),
     [['Valider avec la caméra', 'camera', 'plein'], ['Je l’ai déjà réussie', 'main'], ['Fermer', null, 'lien']]);
   if (v === 'camera') relever(app, c);
   if (v === 'main') noter(app, c);

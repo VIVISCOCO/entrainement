@@ -1,14 +1,14 @@
 // Compétences à débloquer, une branche par famille. La suivante s'ouvre quand la précédente est validée.
-// `etape` relie une compétence à la frise des grandes étapes ; `cm` : hauteur maximale du support.
+// `etape` relie une compétence à la frise des grandes étapes ; `cm` : hauteur maximale des mains (voir REPERES).
 export const BRANCHES = [
   { id: 'pompes', nom: 'Pompes', liste: [
     { id: 'genoux10', nom: '10 pompes sur les genoux', ex: 'pompe_genoux', kind: 'reps', but: 10 },
-    { id: 'pompes60', nom: '5 pompes, support à 60 cm', ex: 'pompes', kind: 'reps', but: 5, cm: 60, aide: 'Règle le support à 60 cm ou plus bas.' },
-    { id: 'pompes30', nom: '5 pompes, support à 30 cm', ex: 'pompes', kind: 'reps', but: 5, cm: 30, aide: 'Règle le support à 30 cm ou plus bas.' },
+    { id: 'pompes60', nom: '5 pompes, mains à mi-cuisse', ex: 'pompes', kind: 'reps', but: 5, cm: 60, aide: 'Règle les anneaux ou le support à mi-cuisse, ou plus bas.' },
+    { id: 'pompes30', nom: '5 pompes, mains aux genoux', ex: 'pompes', kind: 'reps', but: 5, cm: 40, aide: 'Règle les anneaux ou le support au niveau des genoux, ou plus bas.' },
     { id: 'negatives', nom: '4 descentes de pompe de 4 s', ex: 'descente_pompe', kind: 'lent', secs: 4, but: 4 },
-    { id: 'pompe1', nom: 'Première pompe complète', ex: 'pompes', dessin: 'test_pompe', kind: 'reps', but: 1, cm: 0, etape: 'pompe1', aide: 'Mains au sol, jambes tendues.' },
-    { id: 'pompe3', nom: '3 pompes complètes', ex: 'pompes', dessin: 'test_pompe', kind: 'reps', but: 3, cm: 0, etape: 'pompe3', aide: 'Mains au sol, jambes tendues.' },
-    { id: 'pompe5', nom: '5 pompes complètes', ex: 'pompes', dessin: 'test_pompe', kind: 'reps', but: 5, cm: 0, etape: 'pompe5', aide: 'Mains au sol, jambes tendues.' },
+    { id: 'pompe1', nom: 'Première pompe complète', ex: 'pompes', kind: 'reps', but: 1, cm: 0, etape: 'pompe1', aide: 'Mains au sol, jambes tendues.' },
+    { id: 'pompe3', nom: '3 pompes complètes', ex: 'pompes', kind: 'reps', but: 3, cm: 0, etape: 'pompe3', aide: 'Mains au sol, jambes tendues.' },
+    { id: 'pompe5', nom: '5 pompes complètes', ex: 'pompes', kind: 'reps', but: 5, cm: 0, etape: 'pompe5', aide: 'Mains au sol, jambes tendues.' },
   ] },
   { id: 'traction', nom: 'Traction', liste: [
     { id: 'suspension30', nom: '30 s en suspension', ex: 'suspension', kind: 'tenue', but: 30 },

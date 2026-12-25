@@ -3,7 +3,11 @@ import { addDays, diffDays, monday, weekday } from './dates.js';
 
 export const TIRAGE = ['corps presque debout', 'corps penché à 45°', 'corps bien incliné', "presque à l'horizontale", "à l'horizontale"];
 export const HANDSTAND = ['les deux pieds au mur', 'un pied décollé', 'les deux pieds décollés, par instants'];
-export const CM_MAX = 100, CM_PAS = 10;
+export const CM_MAX = 100;
+// Hauteur des mains aux pompes, repérée sur son corps : personne ne mesure ses anneaux. Les cm, arrondis, servent aux calculs et aux anciennes séances.
+export const REPERES = [[100, 'au niveau du nombril'], [80, 'au niveau des hanches'], [60, 'à mi-cuisse'], [40, 'au niveau des genoux'], [20, 'à mi-mollet'], [0, 'au sol']];
+export const cran = cm => REPERES.reduce((a, b) => (Math.abs(b[0] - cm) < Math.abs(a[0] - cm) ? b : a));
+export const repere = cm => cran(cm)[1];
 export const DEFAULT_LEVELS = { descente: { secs: 5, reps: 3 }, pompes: { cm: 60 }, tirage: { n: 0 }, handstand: { n: 0 } };
 
 export const EX = {
@@ -12,7 +16,7 @@ export const EX = {
   tirage_facile: { nom: 'Tirages faciles', consigne: "Presque debout, tire les anneaux vers toi sans forcer." },
   handstand: { nom: 'Handstand face au mur', consigne: "Ventre vers le mur. Pousse dans le sol, serre le ventre, respire.", erreur: "laisser le dos se creuser. Rentre les côtes et serre les fessiers." },
   descente: { nom: 'Descente de traction', consigne: "Monte avec le support, menton au-dessus, puis freine la descente.", erreur: "se laisser tomber à la fin. C’est le bas du mouvement qui compte le plus." },
-  pompes: { nom: 'Pompes mains surélevées', consigne: "Corps bien droit, descends la poitrine vers le support, puis pousse.", erreur: "laisser tomber le bassin ou ouvrir les coudes à l’équerre. Garde-les à mi-chemin du corps." },
+  pompes: { nom: 'Pompes inclinées', consigne: "Corps bien droit, descends la poitrine vers le support, puis pousse.", erreur: "laisser tomber le bassin ou ouvrir les coudes à l’équerre. Garde-les à mi-chemin du corps." },
   tirage: { nom: 'Tirage incliné', consigne: "Corps droit comme une planche, tire les anneaux vers tes côtes.", erreur: "tirer avec les épaules aux oreilles. Descends-les d’abord, puis tire les coudes en arrière." },
   descente_pompe: { nom: 'Descente de pompe', consigne: "Jambes tendues, descends lentement au sol, puis remonte sur les genoux.", erreur: "poser le ventre avant la poitrine. Tout le corps doit arriver ensemble." },
   gainage: { nom: 'Gainage hollow body', consigne: "Sur le dos, bas du dos collé au sol, bras et jambes décollés.", erreur: "laisser le bas du dos se décoller. Remonte un peu les jambes si ça arrive." },
@@ -27,6 +31,14 @@ export const EX = {
   traction: { nom: 'Traction', consigne: "Pars bras tendus, puis tire jusqu'à passer le menton au-dessus des mains.", erreur: "prendre de l’élan avec les jambes. Serre le ventre avant de tirer." },
   enfant: { nom: "Posture de l'enfant", consigne: "Fesses vers les talons, bras loin devant, relâche le dos." },
 };
+// Avec les anneaux, certains exercices changent de nom ou de consigne.
+const ANNEAUX = {
+  pompes: { nom: 'Pompes aux anneaux', consigne: "Corps droit, descends la poitrine entre les anneaux, puis pousse.", erreur: "laisser les anneaux s’écarter ou le bassin tomber. Si ça tremble trop, monte-les d’un cran." },
+  descente: { consigne: "Monte avec le support, menton au-dessus des anneaux, puis freine la descente." },
+};
+const BARRE = { descente: { consigne: "Monte avec le support, menton au-dessus de la barre, puis freine la descente." } };
+const AU_SOL = { nom: 'Pompes au sol', consigne: "Mains au sol, jambes tendues, corps droit. Descends la poitrine, puis pousse.", dessin: 'test_pompe' };
+export const fiche = (ex, accroche, cm) => ({ dessin: ex, ...EX[ex], ...(ex === 'pompes' && cm === 0 ? AU_SOL : (accroche === 'barre' ? BARRE : ANNEAUX)[ex]) });
 export const SUIVIS = ['descente', 'pompes', 'tirage', 'descente_pompe', 'handstand', 'gainage'];
 const DURCIR = ['descente', 'pompes', 'tirage', 'handstand']; // ordre des objectifs
 
@@ -78,11 +90,11 @@ export function buildSteps({ type, mode, levels, adapt, deload, test, noCore }) 
   );
   const rounds = (n, make) => { for (let r = 1; r <= n; r++) for (const s of make()) steps.push({ ...s, round: r, rounds: n, note: true }); };
   if (!noCore) rounds(t(5), () => [{ ex: 'handstand', kind: 'tenue', secs: 20, prep: 8, rest: 60, detail: HANDSTAND[easy ? 0 : levels.handstand.n] }]);
-  const cm = easy ? Math.min(CM_MAX, levels.pompes.cm + 2 * CM_PAS) : levels.pompes.cm;
+  const cm = easy ? Math.min(CM_MAX, levels.pompes.cm + 20) : levels.pompes.cm;
   rounds(t(long ? 4 : 3), () => [
     { ex: 'descente', kind: 'lent', secs: levels.descente.secs, reps: adapt ? 2 : levels.descente.reps, gap: 6, prep: 8, rest: 90, facile: easy,
       detail: easy ? "garde un pied au sol pour t'aider" : 'si tu tombes d’un coup, garde un pied au sol' },
-    { ex: 'pompes', kind: 'reps', reps: 5, repsMax: 6, rest: 90, cm, facile: easy, detail: cm ? `support à ${cm} cm` : 'mains au sol' },
+    { ex: 'pompes', kind: 'reps', reps: 5, repsMax: 6, rest: 90, cm, facile: easy, detail: `mains ${repere(cm)}` },
   ]);
   const n = easy ? 0 : levels.tirage.n;
   rounds(t(long ? 3 : 2), () => [
@@ -119,9 +131,9 @@ export function nextLevel(ex, L) {
     if (L.descente.secs < 8) return { to: { secs: 8, reps: L.descente.reps }, texte: `Passer tes descentes de traction de ${L.descente.secs} à 8 secondes.`, court: 'descentes de 8 secondes' };
     if (L.descente.reps < 5) return { to: { secs: 8, reps: L.descente.reps + 1 }, texte: `Faire ${L.descente.reps + 1} descentes de traction par tour au lieu de ${L.descente.reps}.`, court: `${L.descente.reps + 1} descentes par tour` };
   }
-  if (ex === 'pompes' && L.pompes.cm > 0) {
-    const cm = Math.max(0, L.pompes.cm - CM_PAS);
-    return { to: { cm }, texte: `Baisser le support des pompes d’un cran : de ${L.pompes.cm} à ${cm ? cm + ' cm' : '0, donc mains au sol'}.`, court: cm ? `support à ${cm} cm` : 'pompes mains au sol' };
+  if (ex === 'pompes' && cran(L.pompes.cm)[0] > 0) {
+    const [cm, ou] = REPERES.find(([x]) => x < cran(L.pompes.cm)[0]);
+    return { to: { cm }, texte: `Faire tes pompes un cran plus bas : mains ${ou}.`, court: `pompes mains ${ou}` };
   }
   if (ex === 'tirage' && L.tirage.n < TIRAGE.length - 1) return { to: { n: L.tirage.n + 1 }, texte: `Avancer un peu les pieds au tirage : ${TIRAGE[L.tirage.n + 1]}.`, court: `tirage ${TIRAGE[L.tirage.n + 1]}` };
   if (ex === 'handstand' && L.handstand.n < HANDSTAND.length - 1) return { to: { n: L.handstand.n + 1 }, texte: `Au handstand : ${HANDSTAND[L.handstand.n + 1]}.`, court: `handstand, ${HANDSTAND[L.handstand.n + 1]}` };
@@ -183,7 +195,7 @@ function score(set) {
 }
 const recText = {
   descente: s => `Descente de traction : ${s.val} × ${s.secs} s`,
-  pompes: s => `Pompes : ${s.val} ${s.cm ? `à ${s.cm} cm` : 'mains au sol'}`,
+  pompes: s => `Pompes : ${s.val}, mains ${repere(s.cm)}`,
   tirage: s => `Tirage : ${s.val} répétitions, ${TIRAGE[s.n || 0]}`,
   handstand: s => `Handstand : ${s.val} s`,
   gainage: s => `Gainage : ${s.val} s`,

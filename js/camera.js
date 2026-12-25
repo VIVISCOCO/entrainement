@@ -46,7 +46,7 @@ function ecran(titre) {
 // Suit un exercice. Rend { val, conseil } ou null si elle ferme.
 export function suivre(s) {
   return new Promise(async fin => {
-    const c = POSE[s.ex], e = ecran(s.defi?.nom || EX[s.ex].nom), but = s.kind === 'tenue' ? s.secs : s.reps;
+    const c = POSE[s.ex], e = ecran(s.defi?.nom || s.nom || EX[s.ex].nom), but = s.kind === 'tenue' ? s.secs : s.reps;
     let marche = true;
     const quitter = v => { marche = false; e.fermer(); fin(v); };
     if (!c.verifie) e.el.firstChild.append(' ', h('span', { class: 'etiquette' }, 'en test'));

@@ -59,8 +59,8 @@ for (const [nav, moteur] of [['Safari', wk], ['Chrome', cr]]) await essai(`premi
   await vu(p, 'Installe d’abord'); await b(p, 'Continuer sans installer').click();
   await p.getByLabel('Ton prénom').fill('Alix');
   await p.getByLabel('Taille (cm)').fill('168'); await p.getByLabel('Poids (kg)').fill('6'); await p.getByLabel('Âge').focus(); await vu(p, 'Vérifie ce champ'); await p.getByLabel('Poids (kg)').fill('60,5');
-  await b(p, 'C’est parti').click(); await vu(p, 'Choisis les anneaux');
-  await b(p, 'La barre').click(); await b(p, 'Moins : hauteur du support').click(); await b(p, 'C’est parti').click();
+  assert.equal(await b(p, 'Les anneaux').getAttribute('aria-pressed'), 'true'); await vu(p, 'tes anneaux arrivent'); // choisis d'office
+  await b(p, 'La barre').click(); await p.getByLabel(/ton support arrive/).selectOption('Au niveau des genoux'); await b(p, 'C’est parti').click();
   await vu(p, 'Bonjour Alix'); await vu(p, 'Aujourd’hui');
   await partir(p);
   assert.deepEqual((({ taille, poids, age }) => [taille, poids, age])((await etat(p)).profile), [168, 60.5, null]);
@@ -82,8 +82,8 @@ for (const [nav, moteur] of [['Safari', wk], ['Chrome', cr]]) await essai(`premi
   await p.clock.fastForward(80e3); await vu(p, 'Repos terminé, note ta série'); await b(p, 'Facile').click();
   assert.equal(await jouer(p), 18 - 2); // programme : 5 + 3×(1+1) + 2×(1+1) + 3 = 18 séries, 2 déjà notées
   await vu(p, 'Séance faite'); await p.getByLabel('Un petit mot').fill('ça va'); await b(p, 'Terminer').click();
-  const s = (await etat(p)).sessions[0]; assert.equal(s.note, 'ça va'); assert.equal(s.sets.length, 18); assert.equal(s.levels.pompes.cm, 50);
-  await vu(p, 'Séance du jour faite'); await p.getByRole('link', { name: 'Progrès' }).click(); await vu(p, 'tu pousses environ 28 kg'); await p.context().close();
+  const s = (await etat(p)).sessions[0]; assert.equal(s.note, 'ça va'); assert.equal(s.sets.length, 18); assert.equal(s.levels.pompes.cm, 40);
+  await vu(p, 'Séance du jour faite'); await p.getByRole('link', { name: 'Progrès' }).click(); await vu(p, 'tu pousses environ 31 kg'); await p.context().close();
 });
 
 await essai('dimanche complet avec test, puis changement accepté', async () => {
@@ -248,7 +248,7 @@ await essai('caméra : suivi, image sans personne, vidéos avant et après', asy
   const d = rempli(2); d.current = null;
   const p = await page(cam, { etat: d, date: null, ctx: { permissions: ['camera'] } });
   await partir(p); for (let i = 0; i < 3; i++) { await b(p, 'Commencer').click(); await b(p, 'J’ai fini').click(); }
-  await b(p, 'J’ai mal').click(); await b(p, 'Sauter cet exercice').click(); await b(p, 'J’ai mal').click(); await b(p, 'Sauter cet exercice').click(); await vu(p, 'Pompes mains');
+  await b(p, 'J’ai mal').click(); await b(p, 'Sauter cet exercice').click(); await b(p, 'J’ai mal').click(); await b(p, 'Sauter cet exercice').click(); await vu(p, 'Pompes aux anneaux');
   await b(p, 'Avec la caméra (en test)').click(); await p.locator('.cam .compte').waitFor({ timeout: 60e3 });
   await p.waitForTimeout(video ? 14e3 : 4000); await p.screenshot({ path: 'tests/captures/camera.png' });
   const dit = await p.locator('.cam .dit').textContent(), n = await p.locator('.cam .compte').textContent(); console.log('   caméra :', n, '|', dit);
@@ -264,14 +264,14 @@ await essai('compétences : validée par la caméra, refusée, notée à la main
   const v = readFileSync('tests/donnees/pompes-genoux.json', 'utf8');
   await p.route('**/vendor/vision_bundle.mjs', r => r.fulfill({ contentType: 'text/javascript', body: `const v = ${v}; export const PoseLandmarker = { createFromOptions: async () => { let i = 0; return { detectForVideo() { const f = v.images[Math.min(i++, v.images.length - 1)], lm = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0 })); v.points.forEach((k, j) => { lm[k] = { x: f[j][0], y: f[j][1], visibility: 0.9 }; }); return { landmarks: [lm] }; } }; } };` }));
   await p.getByRole('link', { name: 'Défis' }).click(); await vu(p, '0 débloquée sur 20');
-  assert.ok(await b(p, /5 pompes, support à 60/, false).isDisabled());
+  assert.ok(await b(p, /5 pompes, mains à mi-cuisse/, false).isDisabled());
   // Mauvais exercice d'abord : des pompes ne valident pas une tenue de gainage
   await b(p, /Hollow body, 20 s/, false).click(); await vu(p, 'Erreur fréquente'); await b(p, 'Valider avec la caméra').click(); await p.locator('.cam .compte').waitFor({ timeout: 20e3 }); await p.waitForTimeout(1500); await b(p, "J'ai fini").click(); await vu(p, 'Pas encore validée'); await b(p, 'Plus tard').click(); assert.equal(Object.keys((await etat(p)).competences).length, 0);
   await p.reload(); await b(p, /10 pompes sur les genoux/, false).click(); await b(p, 'Valider avec la caméra').click();
-  await p.getByText('Compétence débloquée !').waitFor({ timeout: 60e3 }); await vu(p, 'La suite s’ouvre : 5 pompes, support à 60'); assert.equal((await etat(p)).competences.genoux10.camera, true); assert.equal(await p.locator('.cam').count(), 0);
+  await p.getByText('Compétence débloquée !').waitFor({ timeout: 60e3 }); await vu(p, 'La suite s’ouvre : 5 pompes, mains à mi-cuisse'); assert.equal((await etat(p)).competences.genoux10.camera, true); assert.equal(await p.locator('.cam').count(), 0);
   await p.screenshot({ path: 'tests/captures/bravo.png' }); await b(p, 'Continuer').click(); await vu(p, '1 débloquée sur 20'); await vu(p, 'Validée par la caméra');
-  await b(p, /5 pompes, support à 60/, false).click(); await b(p, 'Je l’ai déjà réussie').click(); await b(p, 'Continuer').click(); assert.equal((await etat(p)).competences.pompes60.camera, false);
-  await b(p, /5 pompes, support à 60/, false).click(); await b(p, 'Retirer').click(); await vu(p, '1 débloquée sur 20'); await p.context().close();
+  await b(p, /5 pompes, mains à mi-cuisse/, false).click(); await b(p, 'Je l’ai déjà réussie').click(); await b(p, 'Continuer').click(); assert.equal((await etat(p)).competences.pompes60.camera, false);
+  await b(p, /5 pompes, mains à mi-cuisse/, false).click(); await b(p, 'Retirer').click(); await vu(p, '1 débloquée sur 20'); await p.context().close();
 });
 await cam.close(); await wk.close(); srv.stop();
 if (erreurs.length) { rates++; console.log('✖ erreurs dans la page :', [...new Set(erreurs)].join('\n   ')); }

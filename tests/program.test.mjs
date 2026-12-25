@@ -4,6 +4,8 @@ import { play, fresh } from './helpers.mjs';
 import * as P from '../js/program.js';
 import { addDays } from '../js/dates.js';
 import { createSession, dropExercises, step } from '../js/engine.js';
+import { REPERES, repere, fiche, EX, nextLevel, DEFAULT_LEVELS } from '../js/program.js';
+import { dessin } from '../js/drawings.js';
 
 const MER = '2026-01-07', DIM = '2026-01-11'; // mercredi et dimanche d'une même semaine
 const wk = (d, n) => addDays(d, 7 * n);
@@ -54,7 +56,7 @@ test('durcir : après deux réussites de suite, un seul changement, accepté ou 
   assert.equal(P.proposal(s).ex, 'pompes'); // la descente attend la fin des semaines 1 et 2
   assert.throws(() => P.decide(s, 'handstand', true, DIM));
   P.decide(s, 'pompes', true, DIM);
-  assert.equal(s.levels.pompes.cm, 50);
+  assert.equal(s.levels.pompes.cm, 40);
   assert.equal(P.proposal(s), null);
   play(s, wk(MER, 1), 'mercredi');
   assert.equal(P.proposal(s).ex, 'tirage');
@@ -111,7 +113,7 @@ test('absence : rien ne repart à zéro', () => {
   play(s, MER, 'mercredi'); play(s, DIM, 'dimanche');
   P.decide(s, 'pompes', true, DIM);
   assert.equal(P.context(s, wk(MER, 5), 'mercredi').week, 2);
-  assert.equal(s.levels.pompes.cm, 50);
+  assert.equal(s.levels.pompes.cm, 40);
   play(s, wk(MER, 5), 'mercredi');
   assert.equal(P.streak(s, 'tirage'), 3);
 });
@@ -130,8 +132,8 @@ test('records et étapes', () => {
   const s = fresh();
   assert.deepEqual(play(s, MER, 'mercredi').records, []);
   assert.deepEqual(play(s, DIM, 'dimanche').records, []);
-  s.levels.pompes.cm = 50;
-  assert.deepEqual(play(s, wk(MER, 1), 'mercredi').records, ['Pompes : 5 à 50 cm']);
+  s.levels.pompes.cm = 40;
+  assert.deepEqual(play(s, wk(MER, 1), 'mercredi').records, ['Pompes : 5, mains au niveau des genoux']);
   play(s, wk(DIM, 1), 'dimanche'); play(s, wk(MER, 2), 'mercredi');
   assert.ok(play(s, wk(DIM, 2), 'dimanche', { test: 3 }).records.includes('3 pompes complètes'));
   const e = Object.fromEntries(P.milestones(s).map(x => [x.id, x.date]));
@@ -141,4 +143,17 @@ test('un exercice qui a fait mal ne compte jamais comme réussi', () => {
   const s = fresh(); play(s, '2026-01-07', 'mercredi');
   const x = play(s, '2026-01-11', 'dimanche'); assert.equal(P.proposal(s).ex, 'pompes');
   x.pain = ['pompes']; assert.notEqual(P.proposal(s)?.ex, 'pompes');
+});
+
+test('hauteur des pompes : des repères du corps, y compris pour les anciennes valeurs en cm', () => {
+  assert.equal(repere(60), 'à mi-cuisse'); assert.equal(repere(0), 'au sol'); assert.ok(REPERES.every(([cm, ou]) => repere(cm) === ou));
+  const vus = []; for (let L = { ...DEFAULT_LEVELS, pompes: { cm: 90 } }, n; (n = nextLevel('pompes', L)); L = { ...L, pompes: n.to }) { vus.push(n.to.cm); assert.doesNotMatch(n.texte, /cm/); }
+  assert.deepEqual(vus, [80, 60, 40, 20, 0]); // 90 est lu comme le cran du haut
+  assert.equal(nextLevel('pompes', { ...DEFAULT_LEVELS, pompes: { cm: 5 } }), null); // déjà au sol, à peu près
+});
+test('anneaux ou barre : nom, consigne et illustration suivent', () => {
+  assert.equal(fiche('pompes', 'anneaux', 60).nom, 'Pompes aux anneaux'); assert.equal(fiche('pompes', 'barre', 60).nom, 'Pompes inclinées'); assert.equal(fiche('pompes', 'anneaux', 0).nom, 'Pompes au sol');
+  assert.match(fiche('descente', 'barre').consigne, /barre/); assert.match(fiche('descente', 'anneaux').consigne, /anneaux/);
+  assert.match(dessin('pompes', 'anneaux'), /class="anneau"/); assert.doesNotMatch(dessin('pompes', 'barre'), /class="anneau"/);
+  for (const ex of Object.keys(EX)) for (const a of ['anneaux', 'barre']) assert.doesNotMatch(dessin(fiche(ex, a).dessin, a), /NaN|undefined/, ex);
 });

@@ -1,6 +1,6 @@
-import { h, btn, icon, link, toast, ask, stepper, interrupteur, shareFile, unlockSound } from './ui.js';
+import { h, btn, icon, link, toast, ask, interrupteur, shareFile, unlockSound } from './ui.js';
 import { load, save, wipe, defaults, toBackup, fromBackup, getKey, setKey, clearVideos } from './store.js';
-import { nextPlanned, nextGoal, CM_PAS, CM_MAX } from './program.js';
+import { nextPlanned, nextGoal, REPERES, cran } from './program.js';
 import { iso, joli, diffDays } from './dates.js';
 import { SRC, SEANCE } from './sources.js';
 import { MODELE, expliquer, nettoyerCle, verifierCle } from './ai.js';
@@ -65,6 +65,12 @@ const champsCorps = () => h('div', { class: 'trio' }, Object.entries(CORPS).map(
 }));
 const AIDE_CORPS = 'Facultatif. Sert à calculer les kilos que tu pousses aux pompes et un repère de protéines. Pas de suivi du poids, et ça reste sur ton téléphone.';
 
+const hauteurPompes = (cm, accroche, f) => {
+  const s = h('select', { onchange: () => f(+s.value) }, REPERES.map(([v, l]) => h('option', { value: v }, l[0].toUpperCase() + l.slice(1)))); s.value = cran(cm)[0];
+  return h('label', { class: 'champ' }, accroche === 'barre' ? 'Pour les pompes, ton support arrive' : 'Pour les pompes, tes anneaux arrivent', s,
+    h('small', null, `Debout à côté, à peu près. Plus c’est haut, plus c’est facile : tu dois réussir 5 ou 6 pompes propres.${accroche === 'barre' ? '' : ' Les anneaux bougent : commence un cran plus haut que sur un support.'}`));
+};
+
 /* ---------- Première ouverture ---------- */
 const etapesInstall = () => h('ol', { class: 'simple' }, ['Ouvre cette page dans Safari.', 'Touche Partager, le carré avec une flèche vers le haut.', 'Choisis « Sur l’écran d’accueil », puis « Ajouter ».', 'Ouvre l’appli avec sa nouvelle icône.'].map(x => h('li', null, x)));
 function depart() {
@@ -74,7 +80,6 @@ function depart() {
   nom.value = P.prenom;
   const choix = (k, l) => h('button', { type: 'button', class: 'btn doux choix', 'aria-pressed': String(P.accroche === k), onclick: () => { P.accroche = k; app.render(); } }, l);
   const commencer = () => {
-    if (!P.accroche) return toast('Choisis les anneaux ou la barre.');
     P.prenom = P.prenom.trim(); P.pret = true;
     app.state.levels.pompes = { cm: d.cm }; app.state.creation = app.today;
     app.commit(); navigator.storage?.persist?.().catch(() => {}); app.go('');
@@ -82,8 +87,8 @@ function depart() {
   return h('main', null, h('h1', null, 'Bienvenue'), h('p', null, 'Deux séances par semaine, à ton rythme. Tu te mesures seulement à toi-même.'),
     h('label', { class: 'champ' }, 'Ton prénom', nom),
     champsCorps(), h('p', { class: 'petit' }, AIDE_CORPS),
-    h('div', { class: 'champ' }, 'Pour les tractions, tu utilises', h('div', { class: 'duo', role: 'group', 'aria-label': 'Pour les tractions' }, choix('anneaux', 'Les anneaux'), choix('barre', 'La barre'))),
-    h('div', { class: 'champ' }, 'Hauteur du support pour les pompes', h('small', null, 'Une hauteur où tu fais 5 à 6 pompes, jambes tendues, en gardant 1 ou 2 répétitions en réserve. Une table fait environ 70 cm, une chaise 45 cm.'), stepper(d.cm, { min: 10, max: CM_MAX, pas: CM_PAS, unite: 'cm', label: 'hauteur du support', onchange: v => { d.cm = v; } })),
+    h('div', { class: 'champ' }, 'Tu t’entraînes surtout avec', h('div', { class: 'duo', role: 'group', 'aria-label': 'Tu t’entraînes surtout avec' }, choix('anneaux', 'Les anneaux'), choix('barre', 'La barre'))),
+    hauteurPompes(d.cm, P.accroche, v => { d.cm = v; }),
     h('section', { class: 'carte' }, interrupteur('Rubrique bien-être', P.bienetre, v => { P.bienetre = v; }, 'Cycle et conseils. Tu peux la couper quand tu veux.')),
     h('p', { class: 'petit' }, 'Tout reste sur ton téléphone, sans compte. En cas de problème de santé ou de blessure, demande l’avis d’un médecin avant de commencer.'),
     btn('C’est parti', commencer, 'plein gros'));
@@ -152,8 +157,8 @@ function reglages() {
   return h('main', null, h('h1', null, 'Réglages'),
     h('section', { class: 'carte' }, h('label', { class: 'champ', style: 'margin-top:0' }, 'Prénom', h('input', { type: 'text', maxlength: 30, value: P.prenom, onchange: e => { P.prenom = e.target.value.trim(); app.commit(); } })),
       champsCorps(), h('p', { class: 'petit' }, AIDE_CORPS),
-      choix('Tractions avec', P.accroche, [['anneaux', 'Les anneaux'], ['barre', 'La barre']], v => { P.accroche = v; app.commit(); }),
-      h('div', { class: 'champ' }, 'Hauteur du support des pompes', stepper(state.levels.pompes.cm, { max: CM_MAX, pas: CM_PAS, unite: 'cm', label: 'hauteur du support', onchange: v => { state.levels.pompes = { cm: v }; app.commit(); } })),
+      choix('Tu t’entraînes surtout avec', P.accroche, [['anneaux', 'Les anneaux'], ['barre', 'La barre']], v => { P.accroche = v; maj(); }),
+      hauteurPompes(state.levels.pompes.cm, P.accroche, v => { state.levels.pompes = { cm: v }; app.commit(); }),
       choix('Apparence', P.theme, [['auto', 'Comme l’iPhone'], ['clair', 'Clair'], ['sombre', 'Sombre']], v => { P.theme = v; app.commit(); theme(); })),
     h('section', { class: 'carte' }, h('h2', null, 'Mes données'), h('p', { class: 'petit' }, `Dernière sauvegarde : ${state.sauvegarde ? joli(state.sauvegarde, { day: 'numeric', month: 'long' }) : 'jamais'}. Fais-en une par mois : l’iPhone peut effacer les données, et supprimer l’icône les efface aussi. Les vidéos et la clé ne sont pas dedans.`),
       h('div', { class: 'pile' }, btn('Sauvegarder', sauvegarder), btn('Restaurer', () => fichier.click(), 'doux'), fichier)),

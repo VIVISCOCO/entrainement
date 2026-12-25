@@ -1,5 +1,5 @@
 import { h, btn, ask, stepper, beep, signal, keepAwake, unlockSound, toast, puces } from './ui.js';
-import { EX, SUIVIS, context, buildSteps, estimateMinutes, needsRest, proposal, decide } from './program.js';
+import { fiche, SUIVIS, context, buildSteps, estimateMinutes, needsRest, proposal, decide } from './program.js';
 import { addDays } from './dates.js';
 import * as E from './engine.js';
 import { phaseAt, secondsLeft, mmss } from './timer.js';
@@ -10,9 +10,7 @@ import { kiloPompe } from './corps.js';
 import { prouvee, debloquer } from './skills.js';
 
 export const MODES = { normale: 'normale', allegee: 'allégée', douce: 'douce', repos: 'repos' };
-const consigne = (s, app) => s.ex === 'descente'
-  ? `Monte avec le support, menton au-dessus ${app.state.profile.accroche === 'barre' ? 'de la barre' : 'des anneaux'}, puis freine la descente.`
-  : EX[s.ex].consigne;
+const exo = (app, s) => fiche(s.ex, app.state.profile.accroche, s.cm);
 const objectif = s => ({
   temps: () => mmss(s.secs) + (s.secs < 60 ? ' s' : ' min'), tenue: () => `${s.secs} secondes`, lent: () => `${s.reps} × ${s.secs} secondes`,
   test: () => 'un essai', reps: () => `${s.repsMax ? `${s.reps} à ${s.repsMax}` : s.reps} répétitions`,
@@ -63,7 +61,7 @@ export function avant(app) {
       c.deload && p.mode === 'normale' && h('p', { class: 'petit', style: 'margin-top:10px' }, 'Semaine allégée après ton test : moitié moins de tours.'),
       c.testDue && h('p', { class: 'petit', style: 'margin-top:10px' }, p.feel === 'forme' && p.mode === 'normale' ? 'Aujourd’hui, après l’échauffement : une traction et une pompe, pour voir où tu en es.' : 'Le test attendra un dimanche où tu te sens bien.'),
       h('section', { class: 'carte', style: 'margin-top:16px' }, h('h2', null, 'Avant de commencer, vérifie'), h('ul', { class: 'simple' },
-        h('li', null, 'L’accroche des anneaux ou de la barre : tire fort dessus.'),
+        h('li', null, 'L’accroche des anneaux ou de la barre : tire fort dessus. Les deux anneaux sont à la même hauteur.'),
         h('li', null, 'Le support : il ne glisse pas et ne bascule pas.'),
         h('li', null, 'L’espace libre autour du mur, pour redescendre du handstand.')))),
     p.feel && h('div', { class: 'pile' }, p.mode === 'repos' ? btn('Noter ce repos', repos, 'plein gros') : p.mode === 'demain' ? btn('Reporter à demain', demain, 'plein gros') : btn(p.mode === 'douce' ? 'Commencer en douceur' : "C'est vérifié, on y va", go, 'plein gros')));
@@ -88,7 +86,7 @@ export function seance(app) {
   const s = E.step(cur);
 
   const mal = async () => {
-    const deja = state.sessions.some(x => x.pain?.includes(s.ex)), nom = EX[s.ex].nom.toLowerCase();
+    const deja = state.sessions.some(x => x.pain?.includes(s.ex)), nom = exo(app, s).nom.toLowerCase();
     const ok = await ask('Tu as mal ?', [`On saute « ${nom} » pour aujourd’hui. Ne force jamais sur une douleur.`,
       deja ? 'Tu as déjà eu mal sur cet exercice : arrête la séance et consulte un médecin.' : 'Si la douleur est vive ou si elle revient, arrête la séance et consulte.'],
     [['Sauter cet exercice', 'saut', 'plein'], ['Arrêter la séance', 'stop'], ['Revenir', null, 'lien']]);
@@ -118,7 +116,7 @@ function pret(app, cur, s, haut, { maj, change }) {
   const { state } = app, suivi = SUIVIS.includes(s.ex);
   const camera = async () => {
     unlockSound();
-    const r = await suivre(s);
+    const r = await suivre({ ...s, nom: exo(app, s).nom });
     if (!r || state.current !== cur || E.step(cur) !== s) return;
     E.finishWork(cur, Date.now(), r.val);
     cur.conseil = r.conseil;
@@ -139,8 +137,8 @@ function pret(app, cur, s, haut, { maj, change }) {
     listVideos().then(v => { app.filmes = new Set(v.map(x => x.ex)); if (app.filmes.has(s.ex)) app.render(); }).catch(() => {});
   }
   return h('main', { class: 'plein' }, haut,
-    h('div', { class: 'scene' }, h('div', { svg: dessin(s.ex) }), h('h1', null, EX[s.ex].nom), h('div', { class: 'cible' }, objectif(s)), s.detail && h('div', { class: 'suite' }, s.detail), s.ex === 'pompes' && kiloPompe(state.profile.poids, s.cm) && h('div', { class: 'suite' }, `Tu pousses environ ${kiloPompe(state.profile.poids, s.cm)} kg`), h('p', null, consigne(s, app)), suivi && (s.kind === 'reps' || s.kind === 'lent') && h('p', { class: 'petit' }, 'Garde 1 ou 2 répétitions en réserve.')),
-    EX[s.ex].erreur && h('details', { style: 'text-align:center' }, h('summary', null, 'Erreur fréquente'), h('p', null, `À éviter : ${EX[s.ex].erreur}`)),
+    h('div', { class: 'scene' }, h('div', { svg: dessin(exo(app, s).dessin, app.state.profile.accroche) }), h('h1', null, exo(app, s).nom), h('div', { class: 'cible' }, objectif(s)), s.detail && h('div', { class: 'suite' }, s.detail + (s.ex === 'pompes' && kiloPompe(state.profile.poids, s.cm) ? `, environ ${kiloPompe(state.profile.poids, s.cm)} kg` : '')), h('p', null, exo(app, s).consigne), suivi && (s.kind === 'reps' || s.kind === 'lent') && h('p', { class: 'petit' }, 'Garde 1 ou 2 répétitions en réserve.')),
+    exo(app, s).erreur && h('details', { style: 'text-align:center' }, h('summary', null, 'Erreur fréquente'), h('p', null, `À éviter : ${exo(app, s).erreur}`)),
     premiere && !app.filmes.has(s.ex) && btn('Filmer mon point de départ', video, 'lien'),
     s.kind === 'test' ? essai(v => { unlockSound(); E.finishWork(cur, Date.now(), v); change('serie'); })
       : h('div', { class: 'pile', style: 'margin:0' },
@@ -173,7 +171,7 @@ function travail(app, cur, s, haut, change) {
     }
   });
   return h('main', { class: 'plein' }, haut,
-    h('div', { class: 'scene' }, h('div', { svg: dessin(s.ex) }), h('h1', { style: 'font-size:24px' }, EX[s.ex].nom), etat, chrono),
+    h('div', { class: 'scene' }, h('div', { svg: dessin(exo(app, s).dessin, app.state.profile.accroche) }), h('h1', { style: 'font-size:24px' }, exo(app, s).nom), etat, chrono),
     btn('J’ai fini', () => { E.stopWork(cur, Date.now()); change('serie'); }, 'plein gros'));
 }
 
@@ -192,10 +190,10 @@ function repos(app, cur, s, haut, { maj, change }) {
   return h('main', { class: 'plein' }, haut,
     h('div', { class: 'scene' }, suiv ? [etat, chrono] : h('h1', null, 'Dernière série faite')),
     cur.conseil && h('section', { class: 'carte sauge', style: 'margin:0' }, h('strong', null, 'Avis de la caméra, en test : '), cur.conseil),
-    !cur.rated && h('section', { class: 'carte', style: 'margin:0' }, h('h2', { style: 'text-align:center' }, `${EX[s.ex].nom} : tu as fait`),
+    !cur.rated && h('section', { class: 'carte', style: 'margin:0' }, h('h2', { style: 'text-align:center' }, `${exo(app, s).nom} : tu as fait`),
       stepper(cur.val, { max: 99, unite: s.kind === 'tenue' ? 's' : '', label: s.kind === 'tenue' ? 'secondes' : 'répétitions', onchange: v => { cur.val = v; app.commit(); } }),
       h('div', { class: 'trio', style: 'margin-top:16px' }, [['facile', 'Facile'], ['bien', 'Bien'], ['dur', 'Dur']].map(([k, l]) => btn(l, () => noter(k), 'doux')))),
-    cur.rated && suiv && h('div', { class: 'scene', style: 'flex:none' }, h('div', { class: 'suite' }, 'Ensuite'), h('h2', { style: 'margin:0' }, `${EX[suiv.ex].nom}, ${objectif(suiv)}`)),
+    cur.rated && suiv && h('div', { class: 'scene', style: 'flex:none' }, h('div', { class: 'suite' }, 'Ensuite'), h('h2', { style: 'margin:0' }, `${exo(app, suiv).nom}, ${objectif(suiv)}`)),
     cur.rated && btn(suiv ? 'Passer le repos' : 'Terminer', () => { E.next(cur); change(null); }, suiv ? 'doux' : 'plein gros'));
 }
 

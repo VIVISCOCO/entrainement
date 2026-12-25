@@ -4,7 +4,7 @@ import { CORPS, lireCorps } from './corps.js';
 const KEY = 'entrainement', KEY_AI = 'entrainement.cle';
 export const defaults = () => ({
   v: 1,
-  profile: { prenom: '', accroche: '', pret: false, bienetre: true, sansPhase: false, evite: [], repas: false, theme: 'auto', modele: '', partage: false, taille: null, poids: null, age: null, partageCorps: false },
+  profile: { prenom: '', accroche: 'anneaux', pret: false, bienetre: true, sansPhase: false, evite: [], repas: false, theme: 'auto', modele: '', partage: false, taille: null, poids: null, age: null, partageCorps: false },
   levels: structuredClone(DEFAULT_LEVELS),
   sessions: [], decisions: [], milestones: {}, current: null, report: null, modeSuivant: null,
   cycle: { debuts: [], symptomes: [] }, aides: [], repas: [], chat: [],
